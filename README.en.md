@@ -2,7 +2,11 @@
 
 [日本語](README.md)
 
-**[ZIP](#zip) · [pip](#pip) · [GitHub](#github)** · [Requirements](#requirements)
+Forgot to record your screen? Turn Claude Code's saved Write and Edit history into an MP4 of your code and project taking shape together.
+
+**[GitHub](#github) · [pip](#pip) · [Download ZIP](https://github.com/demorio-ai/dekiagari/releases/download/v0.1.0-beta.1/dekiagari.zip)**
+
+[Requirements](#requirements) · [Where to extract the ZIP](#zip) · [Beta release](https://github.com/demorio-ai/dekiagari/releases/tag/v0.1.0-beta.1)
 
 ![Blender replay showing a ramp and dominoes taking shape before a red ball sets the machine in motion](docs/mihon.gif)
 
@@ -52,12 +56,14 @@ Choose one method. Back up and move any previous installation first to preserve 
 
 ### pip
 
-Use Python 3.10+. The first command installs the installer from GitHub Releases. The second copies the skill to your personal Claude Code skills directory.
+Run these two commands with Python 3.10+. The first downloads the installer from GitHub Releases. The second copies the skill to your personal Claude Code skills directory. No Git client or GitHub login is required.
 
 ```shell
 python -m pip install https://github.com/demorio-ai/dekiagari/releases/download/v0.1.0-beta.1/dekiagari-0.1.0b1-py3-none-any.whl
 python -m dekiagari install
 ```
+
+When you see `Installed:` and the path to `SKILL.md`, start a new Claude Code session and ask for a replay of the page you just built.
 
 Use the same interpreter for both commands, e.g. `py` on Windows or `python3` on macOS and Linux. Uninstalling the Python package leaves your installed skill in place.
 

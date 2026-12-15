@@ -2,7 +2,11 @@
 
 [English](README.en.md)
 
-**[ZIPで入れる](#zipで入れる)　·　[pipで入れる](#pipで入れる)　·　[GitHubから入れる](#githubから入れる)**　｜　[必要なツール](#いるもの)
+画面を録画し忘れても、Claude Code の Write / Edit 履歴が残っていれば、コードと作品ができていく様子をあとから MP4 にできます。
+
+**[GitHubから入れる](#githubから入れる)　·　[pipで入れる](#pip)　·　[ZIPをダウンロード](https://github.com/demorio-ai/dekiagari/releases/download/v0.1.0-beta.1/dekiagari.zip)**
+
+[必要なツール](#いるもの)　｜　[ZIPの展開先](#zipで入れる)　｜　[ベータ版の配布ページ](https://github.com/demorio-ai/dekiagari/releases/tag/v0.1.0-beta.1)
 
 ![Blenderで坂とドミノを組み立て、赤い玉が転がって旗が上がるまでの開発リプレイ](docs/mihon.gif)
 
@@ -52,14 +56,18 @@ Claude Code でページ・図・グラフ・3D の場面が**出来上がって
 2. 中の `dekiagari` フォルダを、Windowsでは `%USERPROFILE%\.claude\skills`、macOS・Linuxでは `~/.claude/skills` に置きます。保存先がなければ作成してください。
 3. `dekiagari` の直下に `SKILL.md` があれば準備完了です。
 
-### pipで入れる
+<a id="pipで入れる"></a>
 
-Python 3.10以上を使います。1行目でGitHub Releasesからインストーラーを取得し、2行目でClaude Codeの個人用フォルダにスキルを配置します。
+### pip
+
+Python 3.10以上で次の2行を実行してください。1行目でGitHub Releasesからインストーラーを取得し、2行目でClaude Codeの個人用フォルダにスキルを配置します。GitのインストールやGitHubへのログインは不要です。
 
 ```shell
 python -m pip install https://github.com/demorio-ai/dekiagari/releases/download/v0.1.0-beta.1/dekiagari-0.1.0b1-py3-none-any.whl
 python -m dekiagari install
 ```
+
+`Installed:` に続いて `dekiagari/SKILL.md` の保存先が表示されたら完了です。Claude Codeの新しいセッションで「さっき作ったページができていく様子を動画にして」と頼んでください。
 
 `python` の代わりにWindowsで `py`、macOS・Linuxで `python3` を使う場合は両方の行で変更してください。pipでインストーラーを削除しても配置済みのスキルは残ります。
 
