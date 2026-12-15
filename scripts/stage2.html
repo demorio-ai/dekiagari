@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<!-- 舞台のページは、手もとの絵（file:）とこのページの中の命令だけを使う。外へはつながない -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file: data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src file: data:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<style>
+  :root { --bg:#121417; --band:#1b1e23; --tx:#d9d4c7; --dim:#7d8088; --teal:#5cc8b8; --amber:#f0b34a; --red:#e2574c; --violet:#b79cff; --blue:#86b6ff;
+          --ui:'Noto Sans JP','Yu Gothic UI','Yu Gothic','Meiryo','Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans CJK JP',sans-serif;
+          --mono:'Cascadia Mono','Consolas','Menlo','SF Mono','DejaVu Sans Mono','BIZ UDゴシック','MS Gothic','Osaka-Mono','Noto Sans Mono CJK JP',monospace; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { width:1920px; height:1080px; overflow:hidden; background:var(--bg); color:var(--tx); font-family:var(--ui); }
+  #top { position:absolute; left:0; top:0; width:1920px; height:110px; background:var(--band); display:flex; align-items:center; padding:0 28px; gap:22px; }
+  #tl { font-size:24px; color:var(--dim); font-weight:700; white-space:nowrap; }
+  #tp { font-size:50px; font-weight:800; white-space:nowrap; overflow:hidden; }
+  #tp .car { display:inline-block; width:4px; height:46px; background:var(--teal); margin-left:4px; vertical-align:-6px; }
+  #code { position:absolute; left:20px; top:130px; width:520px; height:880px; background:#0d0f12; border:1px solid #23262c; overflow:hidden; }
+  #chead { height:34px; display:flex; align-items:center; justify-content:space-between; padding:0 12px; background:#171a1f; font:600 15px var(--mono); color:var(--dim); }
+  #cwin { position:absolute; left:0; top:34px; right:0; bottom:0; overflow:hidden; -webkit-mask-image:linear-gradient(90deg,#000 88%,transparent); }
+  #clines { position:absolute; left:0; top:0; right:0; font:18px/26px var(--mono); }
+  .ln { height:26px; white-space:pre; display:flex; }
+  .ln .no { flex:0 0 46px; text-align:right; padding-right:10px; color:#41454d; }
+  .ln .tx { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  .ln.now { background:rgba(92,200,184,.14); }
+  .ln.now .no { color:var(--teal); }
+  .ln.del { background:rgba(226,87,76,.26); }
+  .ln.del .tx { text-decoration:line-through; text-decoration-color:rgba(226,87,76,.9); }
+  .caret { display:inline-block; width:10px; height:20px; background:var(--teal); vertical-align:-3px; }
+  .h-tag { color:#5cc8b8; } .h-at { color:#f0b34a; } .h-str { color:#e8a27c; } .h-cm { color:#5b6068; font-style:italic; }
+  .h-sel { color:#f0b34a; } .h-prop { color:#86b6ff; } .h-kw { color:#b79cff; } .h-num { color:#d7c07a; }
+  .scr { position:absolute; top:130px; height:650px; background:#fff; overflow:hidden; border:1px solid #2a2d33; }
+  #pcbox { left:560px; width:1040px; } #spbox { left:1620px; width:290px; border-radius:22px; border:6px solid #2a2d33; }
+  .scr img { position:absolute; left:0; top:0; display:block; transform-origin:0 0; }
+  .tag { position:absolute; top:786px; font:700 18px var(--ui); color:var(--dim); letter-spacing:.1em; }
+  .flag { position:absolute; left:14px; top:12px; padding:6px 14px; background:rgba(18,20,23,.85); color:var(--amber); font:800 22px var(--ui); border-radius:4px; display:none; }
+  #info { position:absolute; left:560px; top:820px; width:1350px; height:190px; display:flex; justify-content:space-between; align-items:flex-end; }
+  #ima { display:flex; flex-direction:column; gap:10px; }
+  #imaTop { font-size:40px; font-weight:800; }
+  #lab { font:600 30px var(--mono); color:var(--tx); white-space:pre; max-width:900px; overflow:hidden; text-overflow:ellipsis; }
+  #cnt { text-align:right; }
+  #gyo { font-size:84px; font-weight:800; line-height:1; } #gyoU { font-size:34px; font-weight:800; margin-left:4px; }
+  #gyoD { font-size:28px; color:var(--teal); margin-left:12px; }
+  #bottom { position:absolute; left:20px; top:1028px; width:1880px; height:40px; display:flex; align-items:center; gap:20px; font-size:22px; font-weight:700; }
+  #bar { flex:1; height:6px; background:#2a2d33; border-radius:3px; overflow:hidden; } #barf { height:100%; width:0; background:var(--tx); }
+  #clock { font-variant-numeric:tabular-nums; } #speed { color:var(--amber); }
+  #over { position:absolute; inset:0; pointer-events:none; }
+  #cap { position:absolute; left:0; right:0; bottom:0; height:300px; display:flex; align-items:flex-end; padding:0 0 70px 60px; font-size:72px; font-weight:900;
+         background:linear-gradient(transparent, rgba(0,0,0,.78)); color:#fff; opacity:0; }
+  #kazu { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:22px; background:rgba(12,13,15,.72); opacity:0; }
+  #kazu .a { font-size:84px; font-weight:900; } #kazu .b { font-size:54px; font-weight:800; color:var(--amber); } #kazu .c { font-size:96px; font-weight:900; } #kazu .d { font-size:24px; color:#b9bcc4; }
+  .show { --bg:#111517; --tx:#fff7e8; --dim:#afbabd; --teal:#8ce1d0; --accent:#ff7954;
+    background:radial-gradient(ellipse at 8% 40%,#20282c 0%,#111517 65%); }
+  .show #top,.show #info,.show #over,.show .tag,.show #state,.show #speed,.show #clock { display:none }
+  .show #code { top:215px; left:36px; width:460px; height:680px; background:#0e1114; border:0; transform-origin:0 50%; }
+  .show #chead { height:54px; font-size:23px; padding:0 20px; color:#ebddcb; background:#242c30 }
+  .show #fname { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .show #cwin { top:54px; mask-image:linear-gradient(0deg,transparent,#000 10%,#000 92%,transparent); }
+  .show #clines { font:22px/32px var(--mono) }
+  .show .ln { height:32px }
+  .show .ln .no { color:#889398; flex-basis:60px; font-size:19px }
+  .show .ln.now { background:#213e3c; box-shadow:inset 4px 0 var(--teal) }
+  .show .ln.now .no { color:var(--teal) }
+  .show .h-cm { color:#adb8c2 }
+  .show .scr { border:0; border-radius:0; transform-origin:0 0; background:#1b1e22 }
+  .show #spbox { border-radius:20px }
+  .show #bottom { left:40px; width:1840px; top:1008px; height:8px }
+  .show #bar { height:5px; background:#394146 }
+  .show #barf { background:var(--accent) }
+  #story,#credits { display:none }
+  .show #story,.show #credits { position:absolute; display:flex; align-items:center; left:40px; width:1840px;
+    white-space:nowrap; gap:28px; color:var(--tx); font-weight:800; font-variant-numeric:tabular-nums }
+  .show #story { top:44px; height:112px; font-size:72px; letter-spacing:.01em }
+  #chapter { color:var(--accent); font:700 68px var(--mono); border-right:2px solid #626568; padding-right:28px }
+  #chapter:empty { display:none }
+  .show #credits { top:929px; height:62px; font-size:29px; color:#cad1d4; justify-content:space-between }
+  #counter { color:var(--teal); font:600 31px var(--mono) }
+  #detail { overflow:hidden; text-overflow:ellipsis }
+  .show.hero #code,.show.hero #bottom { display:none }
+  .show.hero #story { top:0; height:102px; font-size:54px }
+  .show.hero #credits { top:981px; height:90px; font-size:30px }
+</style></head><body>
+<div id="story"><span id="chapter"></span><span id="headline"></span></div>
+<div id="credits"><span id="detail"></span><span id="counter"></span></div>
+<div id="top"><span id="tl"></span><span id="tp"></span></div>
+<div id="code"><div id="chead"><span id="fname"></span><span id="cmode"></span></div><div id="cwin"><div id="clines"></div></div></div>
+<div class="scr" id="pcbox"><img id="pcA"><img id="pcB"><div class="flag" id="pcF"></div></div>
+<div class="scr" id="spbox"><img id="spA"><img id="spB"><div class="flag" id="spF"></div></div>
+<div class="tag" id="pcT" style="left:560px"></div><div class="tag" id="spT" style="left:1620px"></div>
+<div id="info"><div id="ima"><div id="imaTop"></div><div id="lab"></div></div><div id="cnt"><span id="gyo">0</span><span id="gyoU"></span><span id="gyoD"></span></div></div>
+<div id="bottom"><span id="state"></span><div id="bar"><div id="barf"></div></div><span id="clock"></span><span id="speed"></span></div>
+<div id="over"><div id="cap"></div><div id="kazu"></div></div>
+<script>
+const P = window.PLAN, L = P.L, E = P.events, $ = id => document.getElementById(id);
+// 画面の言葉（kotoba.mjs。設定の lang と kotoba）。{n} などに数を入れる
+const TX = P.T, fill = (s, o) => s.replace(/\{(\w+)\}/g, (m, k) => k in o ? o[k] : m);
+const CAT_ID = { '骨組み': 'cat_hone', '見た目': 'cat_mitame', '動き': 'cat_ugoki', 'しくみ': 'cat_shikumi', 'コード': 'cat_code', 'データ': 'cat_data', '図': 'cat_zu', '形': 'cat_katachi', '色': 'cat_iro', '光とカメラ': 'cat_hikari' };
+const catName = c => TX[CAT_ID[c]] || c;
+document.documentElement.lang = P.lang || 'ja';
+$('gyoU').textContent = TX.gyo; $('cap').textContent = TX.hajime; $('spT').textContent = TX.view_sp;
+const VISL = P.show ? 19 : 32, LH = P.show ? 32 : 26;
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const ease = x => { x = clamp(x, 0, 1); return x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; };
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const CATC = { '骨組み': 'var(--tx)', '見た目': 'var(--teal)', '動き': 'var(--amber)', 'しくみ': 'var(--violet)', 'コード': 'var(--blue)', '図': 'var(--teal)',
+  '形': 'var(--tx)', '色': 'var(--teal)', '光とカメラ': 'var(--violet)' };
+$('fname').textContent = P.file;   // 伏せた形のファイル名
+// 画面が1つの種類（図・グラフ・立体）は、スマホの枠を出さず、1つの大きな枠にする
+const DEVS = Object.keys(P.box);
+if (!P.box.sp) { $('spbox').style.display = 'none'; $('spT').style.display = 'none'; $('pcbox').style.width = P.box.pc.w + 'px'; }
+$('pcT').textContent = P.viewName || 'PC';
+const PY = f => /\.py$/i.test(f || '');
+
+// 色分け（手早い近似：タグ・属性・文字列・コメント・CSS の名前・JS の言葉）
+const hlCache = new Map();
+function hl(s, py = false) {
+  const key = (py ? '#' : '') + s;
+  if (hlCache.has(key)) return hlCache.get(key);
+  if (py) { const m = s.match(/^(.*?)(#.*)$/); if (m && !/["']/.test(m[1])) { const o = hl(m[1]) + `<span class="h-cm">${esc(m[2])}</span>`; hlCache.set(key, o); return o; } }
+  let out = '', i = 0, inTag = false;
+  const css = !s.includes('<') && /^\s*[\w-]+\s*:/.test(s), sel = !s.includes('<') && /\{\s*$/.test(s) && !/[=;(]/.test(s.split('{')[0]);
+  if (sel) { const j = s.lastIndexOf('{'); out = `<span class="h-sel">${esc(s.slice(0, j))}</span>${esc(s.slice(j))}`; hlCache.set(key, out); return out; }
+  const re = /(<!--.*?(?:-->|$))|(\/\*.*?(?:\*\/|$))|(\/\/.*$)|("[^"]*"?|'[^']*'?|`[^`]*`?)|(<\/?[a-zA-Z][\w:-]*)|(\/?>)|\b(const|let|var|function|return|for|if|else|new|of|in|await|async|document|window)\b|(\b\d+(?:\.\d+)?(?:px|rem|em|ms|s|%|vh|vw|deg|fr)?\b)|([\w-]+)(?==)|(^\s*[\w-]+)(?=\s*:)/g;
+  let m;
+  while ((m = re.exec(s))) {
+    if (m[0] === '') { re.lastIndex++; continue; }
+    out += esc(s.slice(i, m.index)); i = m.index + m[0].length;
+    const t = esc(m[0]);
+    if (m[1] || m[2] || m[3]) out += `<span class="h-cm">${t}</span>`;
+    else if (m[4]) out += `<span class="h-str">${t}</span>`;
+    else if (m[5]) { out += `<span class="h-tag">${t}</span>`; inTag = true; }
+    else if (m[6]) { out += `<span class="h-tag">${t}</span>`; inTag = false; }
+    else if (m[7]) out += `<span class="h-kw">${t}</span>`;
+    else if (m[8]) out += `<span class="h-num">${t}</span>`;
+    else if (m[9]) out += `<span class="h-at">${t}</span>`;
+    else if (m[10]) out += css ? `<span class="h-prop">${t}</span>` : t;
+    else out += t;
+  }
+  out += esc(s.slice(i)); hlCache.set(key, out); return out;
+}
+
+// 手 k の打ちこみの、進み具合 f のときのコードの行（{t: 字, c: 'now'|'del'|''}）と打っている行
+function codeAt(k, f) {
+  if (k < 0) return { rows: [], cur: 0 };
+  const e = E[k], ls = e.lines.map(i => L[i]);
+  if (e.kind === 'del') {
+    if (f < 0.65) { const d = e.del.map(i => L[i]); return { rows: [...ls.slice(0, e.at).map(t => ({ t })), ...d.map(t => ({ t, c: 'del' })), ...ls.slice(e.at).map(t => ({ t }))], cur: e.at }; }
+    return { rows: ls.map(t => ({ t })), cur: e.at };
+  }
+  const typed = ls.slice(e.at, e.at + e.n); let r = Math.round(f * e.chars); const part = []; let caretAt = -1;
+  for (let j = 0; j < typed.length; j++) {
+    if (r >= typed[j].length + 1 || (j === typed.length - 1 && r >= typed[j].length)) { part.push({ t: typed[j], c: 'now' }); r -= typed[j].length + 1; }
+    else { part.push({ t: typed[j].slice(0, Math.max(0, r)), c: 'now', caret: true }); break; }
+  }
+  if (f >= 1 && part.length) part[part.length - 1].caret = true;
+  const rows = [...ls.slice(0, e.at).map(t => ({ t })), ...part, ...ls.slice(e.at + e.n).map(t => ({ t }))];
+  return { rows, cur: e.at + part.length - 1 };
+}
+const topFor = (cur, len) => clamp(cur - VISL * 0.62, 0, Math.max(0, len - VISL));
+function drawCode(k, f, t0, t, blinkOn, dimAll = false) {
+  const { rows, cur } = codeAt(k, f);
+  const prev = k > 0 && E[k-1].file === E[k].file && E[k-1].offset === E[k].offset ? codeAt(k - 1, 1) : { rows, cur };
+  const top = topFor(prev.cur, prev.rows.length) + (topFor(cur, rows.length) - topFor(prev.cur, prev.rows.length)) * ease((t - t0) / 0.3);
+  const s0 = Math.floor(top); let h = ''; const fk = (k >= 0 && E[k].file) || P.file, py = PY(fk), fd = (k >= 0 && E[k].fileD) || P.file;
+  if ($('fname').textContent !== fd) $('fname').textContent = fd;   // 札には伏せた形を出す
+  for (let i = s0; i < Math.min(rows.length, s0 + VISL + 1); i++) {
+    const r = rows[i];
+    h += `<div class="ln ${r.c || ''}"><span class="no">${i + 1 + (E[k]?.offset || 0)}</span><span class="tx">${hl(r.t, py)}${r.caret && blinkOn ? '<span class="caret"></span>' : ''}</span></div>`;
+  }
+  $('clines').innerHTML = h; $('clines').style.transform = `translateY(${-(top - s0) * LH}px)`;
+  $('clines').style.opacity = dimAll ? .35 : 1;
+  return rows.length + (E[k]?.size ?? E[k]?.lines.length ?? 0) - (E[k]?.lines.length || 0);
+}
+
+// 画面の絵（読みこみを待つ）
+async function setImg(el, url) {
+  if (!url) { el.style.visibility = 'hidden'; el.dataset.u = ''; return; }
+  el.style.visibility = 'visible';
+  if (el.dataset.u !== url) { el.src = url; el.dataset.u = url; await el.decode(); }
+}
+const fileUrl = p => { const q = p.replace(/\\/g, '/');
+  if (q.startsWith('//')) return 'file:' + q.split('/').map((x, i) => i < 2 ? x : encodeURIComponent(x)).join('/');   // 共有フォルダ（\\server\share\…）
+  const r = q.replace(/^\/+/, ''); return 'file:///' + r.split('/').map((x, i) => i === 0 && /^[A-Za-z]:$/.test(x) ? x : encodeURIComponent(x)).join('/'); };
+async function screens(dev, k, f, sw, t0, t) {
+  if (!P.box[dev]) return;
+  const B = P.box[dev], A = $(dev + 'A'), Bn = $(dev + 'B');
+  const prev = k > 0 ? E[k - 1][dev] : null, cur = k >= 0 ? E[k][dev] : null;
+  // --mawaru：コマごとに描いた、回るカメラの絵（下＝前の手・上＝今の手。同じ角度）
+  const mi = P.mawasu && dev === 'pc' ? Math.round(NOW * P.fps) - P.mawasu.f0 : -1;
+  if (mi >= 0 && mi < P.mawasu.A.length) { const a = P.mawasu.A[mi], b = P.mawasu.B[mi]; await setImg(A, a ? fileUrl(a) : ''); await setImg(Bn, b ? fileUrl(b) : ''); }
+  else { await setImg(A, prev?.jpg ? fileUrl(prev.jpg) : ''); await setImg(Bn, cur?.jpg ? fileUrl(cur.jpg) : ''); }
+  const c0 = prev ? prev.cam : 0, c1 = cur ? cur.cam : 0, c = c0 + (c1 - c0) * ease((t - t0) / 0.5);
+  for (const el of [A, Bn]) { el.style.width = B.w + 'px'; el.style.transform = `translateY(${-c * B.s}px)`; }
+  Bn.style.opacity = sw; A.style.opacity = 1;
+}
+async function burst(dev, b, lt) {
+  if (!P.box[dev] || !P.bursts[b] || !P.bursts[b][dev]) return;
+  const fr = P.bursts[b][dev]; let j = 0; while (j + 1 < fr.length && fr[j + 1].t <= lt) j++;
+  const A = $(dev + 'A'), Bn = $(dev + 'B');
+  // --mawaru：できあがりの動きも、回るカメラで描き直したコマ（mawasu.mjs）があれば、そちらを見せる
+  const mi = P.mawasu && dev === 'pc' ? Math.round(NOW * P.fps) - P.mawasu.f0 : -1;
+  const mj = mi >= 0 && mi < P.mawasu.B.length ? P.mawasu.B[mi] : null;
+  await setImg(Bn, fileUrl(mj || fr[j].jpg)); A.style.visibility = 'hidden';
+  Bn.style.width = P.box[dev].w + 'px'; Bn.style.transform = 'none'; Bn.style.opacity = 1;
+}
+const mmss = ms => { const s = Math.round(ms / 1000); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+const pIdx = i => P.prompts.findIndex(p => p.i === i);
+// 上の帯：見出しを書いた頼みだけ、その文を出す。書いていなければ「制作中」、できあがりは「完成形」（どちらも midashi.txt で変えられる）
+const LB = P.labels || { kansei: TX.kansei, seisaku: TX.seisaku };
+function band(prompt, frac = 1, mode = null) {
+  const j = pIdx(prompt), tx = j >= 0 ? (P.prompts[j].midashi || '') : '';
+  if (mode === 'kansei' || !tx) { $('tl').textContent = ''; $('tp').textContent = mode === 'kansei' ? LB.kansei : LB.seisaku; return; }
+  $('tl').textContent = fill(TX.tanomi_bango, { i: j + 1, n: P.prompts.length });
+  const n = Math.round(tx.length * clamp(frac, 0, 1));
+  $('tp').innerHTML = esc(tx.slice(0, n)) + (frac < 1 ? '<span class="car"></span>' : '');
+}
+function info(cat, label, lines, delta) {
+  $('imaTop').innerHTML = cat ? `${esc(TX.ima)}<span style="color:${CATC[cat] || 'var(--tx)'}">${esc(catName(cat))}</span>` : '';
+  $('lab').textContent = label || '';
+  $('gyo').textContent = lines; $('gyoD').textContent = delta ? (delta > 0 ? '+' + delta : '−' + -delta) : '';
+}
+const SPEED = P.speed;   // kumitate2 が決めた倍率
+function bottom(stateText, t, real) {
+  $('state').textContent = stateText;
+  $('barf').style.width = (clamp((t - 2.5) / (P.mainEnd - 2.5), 0, 1) * 100) + '%';
+  $('clock').textContent = fill(TX.jikoku, { ima: mmss(real), zentai: mmss(P.realTotal) }); $('speed').textContent = fill(TX.sokudo, { n: SPEED });
+}
+const flags = txt => { for (const d of ['pc', 'sp']) { $(d + 'F').style.display = txt ? 'block' : 'none'; $(d + 'F').textContent = txt || ''; } };
+
+function story(s,t) {
+  const hero = ['atama','masshiro','kansei','kazu'].includes(s.type);
+  const start = s.type === 'atama' || s.type === 'masshiro';
+  const intro = P.lead && !hero && s.k < P.lead;
+  const active = P.chapters.findLastIndex(c=>c.k <= (s.k ?? 0));
+  const chapter = P.chapters[active];
+  const en = P.lang === 'en';
+  document.body.className = hero ? 'show hero' : 'show';
+  const prompt = P.prompts.find(p=>p.i===E[s.k]?.prompt)?.midashi;
+  $('chapter').textContent = hero || !chapter ? '' : String(active+1).padStart(2,'0');
+  const headline = $('headline');
+  headline.textContent = hero ? (start ? TX.hajime : LB.kansei) : prompt || chapter?.text || LB.seisaku;
+  headline.style.fontSize = '';
+  const width = 1830 - ($('chapter').offsetWidth || 0) - 28;
+  if (headline.scrollWidth > width) {
+    const px = parseFloat(getComputedStyle(headline).fontSize);
+    headline.style.fontSize = Math.floor(px*width/headline.scrollWidth)+'px';
+    if (parseFloat(headline.style.fontSize)<32) throw Error('見出しを短くしてください / Shorten the title');
+  }
+  const detail = $('detail'), counter = $('counter');
+  const e = E[s.k] || E[0];
+  const stats = { tanomi:P.prompts.length,kaki:P.recs,fun:Math.max(1,Math.round(P.realTotal/60000)),n:SPEED };
+  detail.textContent = hero ? (s.type==='kazu' ? [TX.owari_1,TX.owari_2].filter(Boolean).map(x=>fill(x,stats)).join('　') : TX.owari_4)
+    : (prompt && chapter ? chapter.text : e.pageD && e.pageD !== e.fileD ? e.pageD : P.viewName) + '　/　' + e.fileD;
+  counter.textContent = hero ? (s.type==='kazu' ? fill(TX.owari_3,stats) : P.viewName) :
+    (en ? 'STEP ' : '工程 ') + (s.k+1) + ' / ' + E.length;
+  const code = $('code');
+  code.style.width = intro ? '1160px' : '';
+  code.style.transform = intro ? 'translateX(265px) scale(1.17)' : '';
+  for (const dev of DEVS) {
+    const box = $(dev+'box'), x = dev==='pc' ? 0 : 1060;
+    const scale = hero ? 1.34 : 1;
+    box.style.left = ((hero ? (1920-1350*scale)/2 : 530)+x*scale)+'px';
+    box.style.top = (hero ? (1080-650*scale)/2 : 228)+'px';
+    box.style.transform = 'scale('+scale+')';
+    box.style.visibility = intro ? 'hidden' : 'visible';
+    box.style.opacity = intro ? 0 : s.type==='masshiro' ? 1-ease((t-s.t0)/(s.t1-s.t0)) : 1;
+  }
+}
+let NOW = 0;
+window.render = async function (t) {
+  NOW = t;
+  const S = P.seg.find(s => t >= s.t0 && t < s.t1) || P.seg.at(-1);
+  const lt = t - S.t0, D = S.t1 - S.t0, blink = Math.floor(t * 2.5) % 2 === 0;
+  $('cap').style.opacity = 0; $('kazu').style.opacity = 0; flags('');
+  const last = E.length - 1;
+  if (P.show) story(S,t);
+  if (S.type === 'atama') {
+    await burst('pc', S.burst, lt); await burst('sp', S.burst, lt);
+    $('cap').style.opacity = clamp(lt / 0.3, 0, 1) * clamp((D - lt) / 0.3, 0, 1);
+    band(-1, 1, 'kansei'); drawCode(last, 1, 0, 1e9, false, true);
+    info('', '', 0, 0); bottom('', t, 0); return;
+  }
+  if (S.type === 'masshiro') {
+    await burst('pc', P.seg[0].burst, P.seg[0].t1 - P.seg[0].t0);
+    await burst('sp', P.seg[0].burst, P.seg[0].t1 - P.seg[0].t0);
+    for (const d of ['pc', 'sp']) $(d + 'B').style.opacity = 1 - ease(lt / D);
+    band(-1); $('clines').innerHTML = ''; info('', '', 0, 0); bottom('', t, 0); return;
+  }
+  if (S.type === 'tanomi') {
+    const k = S.k - 1;
+    await screens('pc', k, 1, 1, S.t0, S.t0 + 1); await screens('sp', k, 1, 1, S.t0, S.t0 + 1);
+    band(S.prompt, lt / 0.75); const n = drawCode(k, 1, S.t0, S.t0 + 1, blink);
+    info('', '', n, 0); bottom(TX.tanomi, t, k >= 0 ? E[k].real : 0); return;
+  }
+  if (S.type === 'add' || S.type === 'del') {
+    const e = E[S.k];
+    const typEnd = S.typEnd ?? (S.type === 'del' ? D * 0.65 : Math.max(D * 0.5, D - ((e.pc.vis || (e.sp && e.sp.vis)) ? 0.28 : 0.04)));
+    const fl = P.mawasu ? Math.max(0.04, Math.min(P.mawasu.fade, D - typEnd)) : 0.12;   // --mawaru：形が変わる所をゆっくり溶かす（mawasu.mjs と同じ決め方）
+    const f = e.base ? 1 : clamp(lt / typEnd, 0, 1);
+    const sw = e.base || (P.show && !P.mawasu && D < 0.16) ? 1 : clamp((lt - typEnd) / fl, 0, 1);
+    await screens('pc', S.k, f, sw, S.t0, t); await screens('sp', S.k, f, sw, S.t0, t);
+    band(e.prompt); const n = drawCode(S.k, f, S.t0, t, f < 1 || blink);
+    info(e.cat, S.type === 'del' ? TX.kesu + e.label : e.label, n, e.base ? 0 : (e.kind === 'del' ? -e.n : e.n));
+    const r0 = S.k > 0 ? E[S.k - 1].real : 0; bottom(S.type === 'del' ? TX.keshiteiru : TX.utteiru, t, r0 + (e.real - r0) * f); return;
+  }
+  if (S.type === 'ugoki' || S.type === 'kansei' || S.type === 'kazu') {
+    const k = S.k, e = E[k];
+    const blt = S.type === 'kazu' ? 99 : lt;
+    await burst('pc', S.burst ?? P.seg.find(s => s.type === 'kansei').burst, blt); await burst('sp', S.burst ?? P.seg.find(s => s.type === 'kansei').burst, blt);
+    flags(S.type === 'ugoki' ? TX.ugoki : '');
+    band(e.prompt, 1, S.type === 'ugoki' ? null : 'kansei');
+    const n = drawCode(k, 1, S.t0, S.t0 + 1, false, S.type === 'kazu');
+    info(S.type === 'ugoki' ? '動き' : '', S.type === 'ugoki' ? TX.ugoki_setsumei : '', n, 0);
+    bottom(S.type === 'ugoki' ? TX.ugokasu : TX.dekiagari, t, e.real);
+    if (S.type === 'kazu') {
+      const a = clamp(lt / 0.4, 0, 1); $('kazu').style.opacity = a;
+      $('kazu').innerHTML = [['a', TX.owari_1], ['b', TX.owari_2], ['c', TX.owari_3], ['d', TX.owari_4]].filter(([, s]) => s).map(([c, s]) => `<div class="${c}">${esc(fill(s, { tanomi: P.prompts.length, kaki: P.recs, fun: Math.max(1, Math.round(P.realTotal / 60000)), n: SPEED }))}</div>`).join('');
+    }
+    return;
+  }
+};
+window.ready = document.fonts.ready.then(() => 1);
+</script></body></html>
