@@ -60,16 +60,18 @@ Claude Code でページ・図・グラフ・3D の場面が**出来上がって
 
 ### pip
 
-Python 3.10以上で次の2行を実行してください。1行目でGitHub Releasesからインストーラーを取得し、2行目でClaude Codeの個人用フォルダにスキルを配置します。GitのインストールやGitHubへのログインは不要です。
+Python 3.10以上で次の2行を実行してください。1行目で[PyPIからインストーラーを取得](https://pypi.org/project/dekiagari/)し、2行目でClaude Codeの個人用フォルダにスキルを配置します。GitのインストールやGitHubへのログインは不要です。
 
 ```shell
-python -m pip install https://github.com/demorio-ai/dekiagari/releases/download/v0.1.0-beta.1/dekiagari-0.1.0b1-py3-none-any.whl
+python -m pip install dekiagari
 python -m dekiagari install
 ```
 
 `Installed:` に続いて `dekiagari/SKILL.md` の保存先が表示されたら完了です。Claude Codeの新しいセッションで「さっき作ったページができていく様子を動画にして」と頼んでください。
 
 `python` の代わりにWindowsで `py`、macOS・Linuxで `python3` を使う場合は両方の行で変更してください。pipでインストーラーを削除しても配置済みのスキルは残ります。
+
+このベータ版を指定する場合は、1行目を `python -m pip install dekiagari==0.1.0b1` に変更してください。[GitHubの同じ配布ファイル](https://github.com/demorio-ai/dekiagari/releases/download/v0.1.0-beta.1/dekiagari-0.1.0b1-py3-none-any.whl)も利用できます。
 
 ### GitHubから入れる
 

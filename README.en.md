@@ -56,16 +56,18 @@ Choose one method. Back up and move any previous installation first to preserve 
 
 ### pip
 
-Run these two commands with Python 3.10+. The first downloads the installer from GitHub Releases. The second copies the skill to your personal Claude Code skills directory. No Git client or GitHub login is required.
+Run these two commands with Python 3.10+. The first downloads the installer from [PyPI](https://pypi.org/project/dekiagari/). The second copies the skill to your personal Claude Code skills directory. No Git client or GitHub login is required.
 
 ```shell
-python -m pip install https://github.com/demorio-ai/dekiagari/releases/download/v0.1.0-beta.1/dekiagari-0.1.0b1-py3-none-any.whl
+python -m pip install dekiagari
 python -m dekiagari install
 ```
 
 When you see `Installed:` and the path to `SKILL.md`, start a new Claude Code session and ask for a replay of the page you just built.
 
 Use the same interpreter for both commands, e.g. `py` on Windows or `python3` on macOS and Linux. Uninstalling the Python package leaves your installed skill in place.
+
+To select this beta explicitly, use `python -m pip install dekiagari==0.1.0b1` for the first command. The [same wheel is available on GitHub](https://github.com/demorio-ai/dekiagari/releases/download/v0.1.0-beta.1/dekiagari-0.1.0b1-py3-none-any.whl).
 
 ### GitHub
 
