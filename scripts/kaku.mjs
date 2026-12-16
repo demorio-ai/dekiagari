@@ -8,14 +8,19 @@ import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { prepareProject, inProject } from './dependencies.mjs';
-import { findBlender, findPython, runWatch, kodomoEnv } from './settei.mjs';
+import { findBlender, findPython, runWatch, kodomoEnv, workSettei } from './settei.mjs';
+import { frameFile, rangeOf, inspectImages, inspectSequence } from './capture.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const OUT = path.resolve(arg('out', 'dekiagari_work'));
 const U = JSON.parse(fs.readFileSync(path.join(OUT, 'uchi.json'), 'utf8'));
 const KIND = U.kind || 'web';
-if (KIND !== 'python' && KIND !== 'blender') { fs.rmSync(path.join(OUT, 'kaku.json'), { force: true }); console.log('先に描く物なし（' + KIND + '）'); process.exit(0); }
+const ST = workSettei(OUT);
+const pv = ST.mode==='pv';
+const animeFile = path.join(OUT,'kaku_anime.json');
+await fs.promises.rm(animeFile,{force:true});
+if (KIND !== 'python' && KIND !== 'blender') { await fs.promises.rm(path.join(OUT, 'kaku.json'), { force: true }); console.log('先に描く物なし（' + KIND + '）'); process.exit(0); }
 const W = 1350, H = 650;
 const cpus = os.cpus().length;
 const HEI = Math.max(1, +arg('heiretsu', KIND === 'blender' ? Math.max(1, Math.min(4, Math.floor(cpus / 6))) : Math.max(2, Math.min(8, Math.floor(cpus / 3)))));
@@ -23,7 +28,7 @@ const dir = path.join(OUT, 'kaku'); fs.mkdirSync(path.join(dir, 'src'), { recurs
 const t0 = Date.now();
 const sha = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 16);
 const BL = KIND === 'blender' ? findBlender(arg('blender', '')) : null;
-const {jobs:byHash, ids:kOf, tag:baTag} = prepareProject(U,dir);
+const {jobs:byHash, ids:kOf, tag:baTag} = await prepareProject(U,dir);
 const ENV = kodomoEnv();
 // 作品のプログラムは手ごとに何度も動くので、進まないまま JIKAN 秒たったら止める（設定の jikan）
 const JIKAN = +arg('jikan', 0) || (KIND === 'blender' ? 180 : 60);
@@ -77,36 +82,56 @@ if (KIND === 'python') {
 } else {
   // カメラ：できあがりの中身で決める
   const camPath = path.join(dir, 'cam.json'), last = byHash.get(kOf[U.events.at(-1).k]);
-  fs.rmSync(camPath, { force: true });
+  await fs.promises.rm(camPath, { force: true });
   const rk = await runBl(['kamera', last.src, camPath, String(W), String(H)], () => +fs.existsSync(camPath));
   if (!fs.existsSync(camPath)) { console.error(rk.jikangire ? `できあがりの場面が ${JIKAN}秒で組み上がりません（設定の jikan で延ばせます）` : 'できあがりの場面を Blender で開けません'); process.exit(1); }
   const cam = JSON.parse(fs.readFileSync(camPath, 'utf8'));
   console.log(`カメラ：${cam.from === 'scene' ? '場面のカメラ' : '全部が入る斜め上'}・光：${cam.has_light ? '場面の光' : '仮の光'}`);
+  if (pv && !cam.anim && (ST.capture==='motion' || cam.keyed))
+    throw Error('Blender の動きが撮れません。キーフレームと frame_start・frame_end を確認し、--kara kaku から再試行してください');
+  if (cam.anim) {
+    const {count,seconds}=rangeOf(cam.anim);
+    console.log('完成撮影：'+cam.anim.f0+'〜'+cam.anim.f1+'（'+count+'コマ・実効 '+cam.anim.fps+'fps）');
+    if (pv && Math.round(seconds*ST.fps)+Math.ceil(3*ST.fps)>Math.round(ST.zentai*ST.fps))
+      throw Error('完成撮影と制作に最低 '+Math.ceil(seconds+3)+'秒必要です。--zentai を伸ばしてください');
+  }
   useMemo(sha(JSON.stringify(['bl', W, H, KAKI, cam, baTag])));
   plan();
   await Promise.all(groups.map((g, i) => g.length && kumiwo(g, async rest => {
     const jp = path.join(dir, `jobs_${i}.json`), rp = path.join(dir, `kekka_${i}.jsonl`);
-    fs.writeFileSync(jp, JSON.stringify(rest)); fs.rmSync(rp, { force: true });
+    fs.writeFileSync(jp, JSON.stringify(rest)); await fs.promises.rm(rp, { force: true });
     const yomu = () => { try { return fs.readFileSync(rp, 'utf8').split('\n').filter(l => l.trim()).map(l => JSON.parse(l)); } catch { return []; } };
     const r = await runBl(['kaku', jp, rp, camPath, String(W), String(H), KAKI], () => yomu().length);
     return { kekka: yomu(), r };
   })));
   // できあがりに動き（キー）があれば、その動きを全部のコマ描く（何組かに分けて同時に）。同じ中身なら描き直さない
-  fs.rmSync(path.join(OUT, 'kaku_anime.json'), { force: true });
+  fs.writeFileSync(memoPath, JSON.stringify(memo));
   if (cam.anim) {
     const { f0, f1, fps } = cam.anim, ad = path.join(dir, 'anime_' + sha(last.id + memo._tag));   // カメラ・描き方が変われば描き直す
-    const frames = Array.from({ length: f1 - f0 + 1 }, (_, i) => path.join(ad, 'f' + String(f0 + i).padStart(4, '0') + '.jpg'));
-    if (!frames.every(f => fs.existsSync(f))) {
+    const frames = Array.from({ length: f1 - f0 + 1 }, (_, i) => path.join(ad, frameFile(f0+i)));
+    const marker=path.join(ad,'verified.json');
+    const valid=fs.existsSync(marker) && frames.every(f=>fs.existsSync(f) && fs.statSync(f).size>4);
+    if (!valid) {
+      await fs.promises.rm(marker,{force:true});
       fs.mkdirSync(ad, { recursive: true }); const ta = Date.now();
       const per = Math.ceil(frames.length / HEI);
       // 進み具合は組ごとに、自分の受け持ちのコマだけを数える（ほかの組の進みで、止まったのを見落とさない）
       const kazu = (a, b) => () => { let n = 0; for (let f = a; f <= b; f++) if (fs.existsSync(frames[f - f0])) n++; return n; };
-      await Promise.all(Array.from({ length: HEI }, (_, i) => [f0 + i * per, Math.min(f1, f0 + (i + 1) * per - 1)]).filter(([a, b]) => a <= b)
-        .map(([a, b]) => { for (let f = a; f <= b; f++) fs.rmSync(frames[f - f0], { force: true }); return runBl(['anime', last.src, ad, camPath, String(W), String(H), KAKI, String(a), String(b)], kazu(a, b)); }));
+      const results = await Promise.all(Array.from({ length: HEI }, (_, i) => [f0 + i * per, Math.min(f1, f0 + (i + 1) * per - 1)]).filter(([a, b]) => a <= b)
+        .map(async ([a, b]) => { for (let f = a; f <= b; f++) await fs.promises.rm(frames[f - f0], { force: true }); return runBl(['anime', last.src, ad, camPath, String(W), String(H), KAKI, String(a), String(b)], kazu(a, b)); }));
+      if (results.some(r=>r.code!==0 || r.jikangire))
+        throw Error('Blenderの完成撮影が中断しました。--heiretsu 1 または --jikan を調整し --kara kaku から再試行してください');
       console.log(`できあがりの動き ${frames.length}コマ（1秒${fps}コマ・${((Date.now() - ta) / 1000).toFixed(0)}秒）`);
     }
-    if (frames.every(f => fs.existsSync(f))) fs.writeFileSync(path.join(OUT, 'kaku_anime.json'), JSON.stringify({ fps, frames, src: last.src }));   // src：mawasu が同じ中身で描き直す
-    else throw new Error('完成時の動きに欠けたコマがあります。--kara kaku から作り直してください');
+    const meta={...cam.anim,frames,src:last.src,camera:cam.from};
+    await fs.promises.rm(marker,{force:true});
+    inspectSequence(meta);
+    if (pv) {
+      meta.motion=inspectImages(frames,'--kara kaku から再試行してください');
+      if (!meta.motion.visible) throw Error('キーがありますが完成映像が静止しています。表示範囲と元カメラを確認して --kara kaku から再試行してください');
+    }
+    fs.writeFileSync(marker,JSON.stringify(cam.anim));
+    fs.writeFileSync(animeFile,JSON.stringify(meta));
   }
 }
 if (nKire) console.log(`止まった・時間切れの手 ${nKire}（前の絵を使う）`);

@@ -16,6 +16,8 @@ import { workSettei } from './settei.mjs';
 import { makeFuseru } from './fuseru.mjs';
 import { scopeOf, selectEvents, observations } from './routes.mjs';
 import { isFlat } from './miseru.mjs';
+import { rangeOf, inspectSequence, inspectImages } from './capture.mjs';
+import { filmWeb, classifyWeb } from './web_capture.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const OUT = path.resolve(arg('out', 'dekiagari_work'));
@@ -26,6 +28,9 @@ const U = JSON.parse(fs.readFileSync(path.join(OUT, 'uchi.json'), 'utf8'));
 const KIND = U.kind || 'web';
 // 設定の sumaho が false なら、web でも PC だけ（大きな1つの枠）
 const ST = workSettei(OUT);
+const pv=ST.mode==='pv';
+const button=arg('start-button','');
+let capture;
 const DEV = KIND === 'web' && ST.sumaho !== false ? { pc: { width: 1280, height: 800, mobile: false }, sp: { width: 390, height: 844, mobile: true } }
   : KIND === 'web' ? { pc: { width: 1280, height: 616, mobile: false } } : { pc: { width: 1350, height: 650, mobile: false } };
 // python・blender は、先に描いておいた絵（kaku.mjs の kaku.json）を見せる
@@ -34,9 +39,11 @@ if ((KIND === 'python' || KIND === 'blender') && !KAKU) { console.error('先に 
 const S = 4;   // 比べるときは 1/4 に縮める
 if (['python','blender'].includes(KIND) && !fs.existsSync(KAKU[U.events.at(-1).k] || '')) throw new Error('最後の絵がありません。--kara kaku から作り直してください');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const dir = path.join(OUT, 'toru2'); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
+const dir = path.join(OUT, 'toru2'); await fs.promises.rm(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
 
 const offline = process.argv.includes('--offline');
+if (button && (!pv || KIND!=='web' || !offline || DEV.sp))
+  throw Error('開始ボタンの撮影には tsukuru.mjs --mode pv --start-button "#ID" を使ってください');
 // 右の画面（作品のページ）は絵なので伏せられない。ページの字に、伏せる形の物（鍵・メールアドレスなど）が出た手を知らせる
 const fzPage = makeFuseru(ST.fuseru || {});
 const pageMieru = new Map();   // 手の番号 → 見つかった物の数
@@ -204,7 +211,23 @@ function appendRow(e) {
 const { ugokiRec, final } = ugokiErabi(active, U.L, +arg('ugoki', 2));
 // 図・グラフ・立体は、途中の手は止まった絵なので、動きを撮るのはできあがりだけ。Blender の動きは kaku.mjs が描いたコマを使う
 const ANIME = KIND === 'blender' && fs.existsSync(path.join(OUT, 'kaku_anime.json')) ? JSON.parse(fs.readFileSync(path.join(OUT, 'kaku_anime.json'), 'utf8')) : null;
-const want = KIND === 'web' ? [...new Set([...Object.values(ugokiRec), final])] : [final];
+if (pv && KIND==='blender') {
+  const cam=JSON.parse(fs.readFileSync(path.join(OUT,'kaku','cam.json'),'utf8'));
+  if (cam.anim) {
+    if (!ANIME || ANIME.fps!==cam.anim.fps || ANIME.frames?.length!==rangeOf(cam.anim).count)
+      throw Error('Blenderの完成連番とカメラの記録が一致しません。--kara kaku で撮り直してください');
+    inspectSequence({...ANIME,...cam.anim});
+    const m=inspectImages(ANIME.frames,'--kara kaku で撮り直してください');
+    if (!m.visible) throw Error('Blenderの完成画面に動きがありません。カメラとキーを確認し --kara kaku で撮り直してください');
+    capture={type:'animation',camera:cam.from,...cam.anim,frames:ANIME.frames.length};
+  } else if (ANIME || ST.capture==='motion')
+    throw Error('完成時の動きがありません。キーとフレーム範囲を確認して --kara kaku で撮り直してください');
+}
+if (pv && KIND!=='web' && !ANIME) {
+  if (ST.capture==='motion') throw Error('この図は静止画です。--capture auto を指定するか動きのある作品を選んでください');
+  capture={type:'still'};
+}
+const want = KIND === 'web' && !pv ? [...new Set([...Object.values(ugokiRec), final])] : [final];
 let kanseiT = KANSEI;
 const lastOfRec = {}; active.forEach(e => lastOfRec[e.rec] = e);
 const bursts = new Array(want.length);
@@ -212,6 +235,17 @@ await Promise.all([0].map(async pi => {
   for (let j = 0; j < want.length; j++) {
     const r = want[j], e = r === final ? U.events.at(-1) : lastOfRec[r]; const url = SV.url(e.k,e.page);
     const b = { rec: r, k: e.k, final: r === final };
+    if (pv && KIND==='web' && b.final) {
+      const seconds=KANSEI || 4;
+      const tracks=Object.fromEntries(await Promise.all(Object.keys(DEV).map(async k=>[
+        k,await filmWeb(pairs[pi][k],{url,dir,name:k+'_pv',seconds,wait:MATSU,clock:TOMETE,button})
+      ])));
+      const result=classifyWeb(tracks,{button,expect:ST.capture==='motion',seconds});
+      capture=result.capture;
+      kanseiT=capture.seconds;
+      bursts[j]={...b,...result.views};
+      continue;
+    }
     if (r === final && ANIME) { b.pc = ANIME.frames.map((jpg, i) => ({ t: +(i / ANIME.fps).toFixed(3), jpg })); kanseiT = ANIME.frames.length / ANIME.fps; bursts[j] = b; continue; }
     if (KIND !== 'web') {
       // 読み込み中の白い画面を入れず、描画の完了を確かめた静止画を表示する。
@@ -234,7 +268,8 @@ await Promise.all([0].map(async pi => {
 }));
 // 撮れなかった動き（できあがり以外）は外す
 const bursts2 = bursts.filter(b => b && (b.final || Object.keys(DEV).every(k => (b[k] || []).length > 1)));
-fs.writeFileSync(path.join(OUT, 'toru2.json'), JSON.stringify({ scope:scopeOf(U,ST), dev: DEV, rows, bursts: bursts2, kansei: kanseiT || undefined }, null, 1));
+if (capture) console.log('完成撮影 '+JSON.stringify(capture));
+fs.writeFileSync(path.join(OUT, 'toru2.json'), JSON.stringify({ scope:scopeOf(U,ST), dev: DEV, rows, bursts: bursts2, capture, kansei: kanseiT || undefined }, null, 1));
 if (pageMieru.size) {
   const ks = [...pageMieru.keys()].sort((a, b) => a - b);
   console.log(`\n！ 作品のページの字に、伏せる形の物（鍵・メールアドレス・ホームフォルダなど）が出た手 ${ks.length}：${ks.slice(0, 12).join(', ')}${ks.length > 12 ? ' …' : ''}`);
@@ -248,5 +283,5 @@ console.log(`\n${targets.length}手を ${((Date.now() - t0) / 1000).toFixed(0)}�
 } finally {
   pairs.forEach(ch => Object.values(ch).forEach(c => c.close()));
   SV.close();
-  fs.rmSync(scratch,{recursive:true,force:true});
+  await fs.promises.rm(scratch,{recursive:true,force:true});
 }

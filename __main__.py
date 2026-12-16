@@ -22,7 +22,8 @@ def install(root: Path) -> Path:
         for name in files:
             (stage / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source / name, stage / name)
-        for name in ("tsukuru.mjs", "stage2.html", "kaku_workspace.py"):
+        for name in ("tsukuru.mjs", "stage2.html", "kaku_workspace.py", "pv.mjs", "portrait.mjs",
+                     "capture.mjs", "web_capture.mjs"):
             if not (stage / "scripts" / name).is_file():
                 raise FileNotFoundError(f"Incomplete package: {name}")
         stage.rename(target)

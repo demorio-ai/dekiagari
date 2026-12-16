@@ -156,7 +156,10 @@ export function findPython(given) {
   let found = null;
   for (const [p, pre] of cands) {
     if (!p) continue;
-    const r = spawnSync(p, [...pre, '-c', 'import matplotlib'], { encoding: 'utf8', timeout: 60000 });
+    // 診断時に作品フォルダの matplotlib.py などを読み込まない。
+    const env = kodomoEnv();
+    delete env.PYTHONPATH;
+    const r = spawnSync(p, [...pre, '-c', 'import matplotlib'], { cwd: HERE, env, encoding: 'utf8', timeout: 60000 });
     if (r.status === 0) return [p, pre];
     found = found || p;
   }

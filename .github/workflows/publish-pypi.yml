@@ -18,9 +18,9 @@ jobs:
           set -euo pipefail
           mkdir dist
           cd dist
-          wheel='dekiagari-0.1.0b1-py3-none-any.whl'
+          wheel='dekiagari-0.2.0b1-py3-none-any.whl'
           curl --proto '=https' --proto-redir '=https' --fail --show-error --location --output "$wheel" \
-            "https://github.com/demorio-ai/dekiagari/releases/download/v0.1.0-beta.1/$wheel"
-          echo "e6e8389da94e49acccbdab459b74dd8f4f8cc8322536465a3395a1a80aa3a341  $wheel" | sha256sum --check
+            "https://github.com/demorio-ai/dekiagari/releases/download/v0.2.0-beta.1/$wheel"
+          echo "387945c42714329adb591984bd090084bf8c2d7669093ff7065f3d7998543415  $wheel" | sha256sum --check
       - name: Publish via PyPI Trusted Publishing
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1

@@ -6,7 +6,13 @@
 // 画面の言葉："ja"（日本語）か "en"（English）
   "lang": "ja",
 // kiroku は従来の記録、miseru は変化の大きな所と完成品を長く見せる。chapters は手の番号（0から）と短い見出し。
+// pv は完成映像を通して見せるPV。zentai が 0 のときは30秒。mawaru は 0 で使う。
+// 例：--mode pv --format both --zentai 30。--doctor（診断）・--preview（撮影と見本のみ）はコマンド専用。
   "mode": "kiroku",
+// PVの向き。landscape は横、portrait は縦、both は同じ撮影素材から両方を書き出す。
+  "format": "landscape",
+// pv の完成撮影。auto は映像・静止画を自動判定、motion は動きが見えないときに止めます。
+  "capture": "auto",
 // Web の miseru では linked でリンク先も追い、all で全ファイルの編集を入口画面で見せる
   "scope": "linked",
 // 途中のページを開いてから描画確認まで待つミリ秒。遅れてデータを読み込む場合に延ばす
@@ -23,7 +29,7 @@
   "tesuu": 400,
 // ブラウザの作品で、スマホの画面も並べて出すか
   "sumaho": true,
-// ページを撮る時、ブラウザの通信を制限するか（開くだけで外へ送る作品のため。CDN から読むページ・Mermaid・Graphviz は描けなくなる）
+// ページを撮る時、ネットを止めるか（開くだけで外へ送る作品のため。CDN から読むページ・Mermaid・Graphviz は描けなくなる）
   "offline": false,
 // 動きを時計を止めて1コマずつ撮る（1秒のコマ数。0 なら実際の時間で撮る。canvas・three.js などはこちらが、なめらかで毎回同じ）
   "tomete": 0,

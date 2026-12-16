@@ -14,7 +14,7 @@ const ENTRY = arg('entry', 'index.html');
 // 記録のフォルダ：~/.claude/projects/<作業フォルダの名前を - でつないだ物>
 function kirokuDirs() {
   const given = arg('kiroku');
-  if (given) return [path.resolve(given)];
+  if (given) return fs.statSync(given, {throwIfNoEntry:false})?.isDirectory() ? [path.resolve(given)] : [];
   const root = path.join(os.homedir(), '.claude', 'projects');
   if (!fs.existsSync(root)) return [];
   return fs.readdirSync(root).map(d => path.join(root, d)).filter(d => fs.statSync(d).isDirectory());
@@ -63,7 +63,11 @@ const uniq = recs.sort((a, b) => a.time < b.time ? -1 : a.time > b.time ? 1 : 0)
 });
 const pseen = new Set();
 const uprompts = prompts.sort((a, b) => a.time < b.time ? -1 : 1).filter(p => { const k = p.time + p.text; if (pseen.has(k)) return false; pseen.add(k); return true; });
-if (!uniq.length) { console.error('このフォルダを直した記録が見つかりません:', MOTO); process.exit(1); }
+if (!uniq.length) {
+  console.error('このフォルダを直した記録が見つかりません:', MOTO);
+  console.error('Claude Code の Write / Edit 履歴（.jsonl）が必要です。元のフォルダの場所と名前を確認し、自分の保存済み記録があれば --kiroku でそのフォルダを指定してください。完成品だけから制作順は復元できません。');
+  process.exit(1);
+}
 
 // 3. 1手ずつ当てる
 const files = Object.create(null); // 相対パス → 中身
@@ -115,7 +119,7 @@ steps.at(-1).snapshot = files;
 delete steps.at(-1).patch;
 const sou = steps.reduce((a, s) => a + Buffer.byteLength(s.patch?.text || '') + Object.values(s.snapshot).reduce((x, b) => x + Buffer.byteLength(b), 0), 0);
 if (sou > 3e9) { console.error(`手ごとの写しが ${(sou / 1e9).toFixed(1)}GB になるので止めました。見せるファイルのあるフォルダだけを --moto にしてください`); process.exit(1); }
-fs.rmSync(path.join(OUT, 'steps'), { recursive: true, force: true });
+await fs.promises.rm(path.join(OUT, 'steps'), { recursive: true, force: true });
 for (const s of steps) {
   const d = path.join(OUT, 'steps', String(s.n).padStart(4, '0'));
   for (const [f, body] of Object.entries(s.snapshot)) {

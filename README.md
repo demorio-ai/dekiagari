@@ -4,9 +4,9 @@
 
 画面を録画し忘れても、Claude Code の Write / Edit 履歴が残っていれば、コードと作品ができていく様子をあとから MP4 にできます。
 
-**[GitHubから入れる](#githubから入れる)　·　[pipで入れる](#pip)　·　[ZIPをダウンロード](https://github.com/demorio-ai/dekiagari/releases/download/v0.1.0-beta.1/dekiagari.zip)**
+**[GitHubから入れる](#githubから入れる)　·　[pipで入れる](#pip)　·　[ZIPをダウンロード](https://github.com/demorio-ai/dekiagari/releases/download/v0.2.0-beta.1/dekiagari.zip)**
 
-[必要なツール](#いるもの)　｜　[ZIPの展開先](#zipで入れる)　｜　[ベータ版の配布ページ](https://github.com/demorio-ai/dekiagari/releases/tag/v0.1.0-beta.1)
+[必要なツール](#いるもの)　｜　[ZIPの展開先](#zipで入れる)　｜　[ベータ版の配布ページ](https://github.com/demorio-ai/dekiagari/releases/tag/v0.2.0-beta.1)
 
 ![Blenderで坂とドミノを組み立て、赤い玉が転がって旗が上がるまでの開発リプレイ](docs/mihon.gif)
 
@@ -52,7 +52,7 @@ Claude Code でページ・図・グラフ・3D の場面が**出来上がって
 
 ### ZIPで入れる
 
-1. [dekiagari.zip をダウンロード](https://github.com/demorio-ai/dekiagari/releases/download/v0.1.0-beta.1/dekiagari.zip)して展開します。
+1. [dekiagari.zip をダウンロード](https://github.com/demorio-ai/dekiagari/releases/download/v0.2.0-beta.1/dekiagari.zip)して展開します。
 2. 中の `dekiagari` フォルダを、Windowsでは `%USERPROFILE%\.claude\skills`、macOS・Linuxでは `~/.claude/skills` に置きます。保存先がなければ作成してください。
 3. `dekiagari` の直下に `SKILL.md` があれば準備完了です。
 
@@ -63,7 +63,7 @@ Claude Code でページ・図・グラフ・3D の場面が**出来上がって
 Python 3.10以上で次の2行を実行してください。1行目で[PyPIからインストーラーを取得](https://pypi.org/project/dekiagari/)し、2行目でClaude Codeの個人用フォルダにスキルを配置します。GitのインストールやGitHubへのログインは不要です。
 
 ```shell
-python -m pip install dekiagari
+python -m pip install dekiagari==0.2.0b1
 python -m dekiagari install
 ```
 
@@ -71,14 +71,14 @@ python -m dekiagari install
 
 `python` の代わりにWindowsで `py`、macOS・Linuxで `python3` を使う場合は両方の行で変更してください。pipでインストーラーを削除しても配置済みのスキルは残ります。
 
-このベータ版を指定する場合は、1行目を `python -m pip install dekiagari==0.1.0b1` に変更してください。[GitHubの同じ配布ファイル](https://github.com/demorio-ai/dekiagari/releases/download/v0.1.0-beta.1/dekiagari-0.1.0b1-py3-none-any.whl)も利用できます。
+[GitHubの同じ配布ファイル](https://github.com/demorio-ai/dekiagari/releases/download/v0.2.0-beta.1/dekiagari-0.2.0b1-py3-none-any.whl)も利用できます。
 
 ### GitHubから入れる
 
 Gitが使える場合はPowerShellまたはbashで実行します。
 
 ```shell
-git clone --branch v0.1.0-beta.1 --depth 1 https://github.com/demorio-ai/dekiagari.git "$HOME/.claude/skills/dekiagari"
+git clone --branch v0.2.0-beta.1 --depth 1 https://github.com/demorio-ai/dekiagari.git "$HOME/.claude/skills/dekiagari"
 ```
 
 どの方法でも、上の「いるもの」は別途用意してください。新しいClaude Codeセッションで試せます。
@@ -86,6 +86,10 @@ git clone --branch v0.1.0-beta.1 --depth 1 https://github.com/demorio-ai/dekiaga
 ## 使い方
 
 Claude Code に頼むだけです。
+
+> この作品ができるまでを30秒のPVにして。横と縦の両方で、最後は実際に動くところまで見せて。
+
+初回はスキルが必要なソフトを調べ、撮影した素材から横と縦の見本を作ります。**作品の画面に写った個人情報は自動では隠せません。** 共有する前に動画全体を確認してください。作品を作った場所に対応するClaude Codeの Write / Edit 履歴が必要です。
 
 > さっき作ったページの、出来上がっていく動画を作って
 
@@ -107,6 +111,48 @@ node "$env:USERPROFILE\.claude\skills\dekiagari\scripts\tsukuru.mjs" --moto "C:\
 - `--out <作業フォルダ>`・`--mp4 <動画の場所>` で変えられます。作業フォルダは、空のフォルダか、このスキルが前に使ったフォルダ（`.dekiagari-work.json` がある）だけ。動画は、このスキルが書いたのでないファイルを上書きしません（上書きしてよい時は `--uwagaki`）
 - そのほかのコマンドの名前：`--kiroku <記録のフォルダ>`・`--settei <設定ファイル>`・`--blender <場所>`・`--python <場所>`・`--nosumaho`・`--offline`・`--heiretsu <同時に動かす数>`・`--kara <段>`・`--shitami`・`--ugokasu`
 - 環境変数：`CHROME`（Chrome の実行ファイル。Mac は `.app` の中の `Contents/MacOS/Google Chrome`）・`BLENDER`・`DK_CHROME_MS`（ページを開くのを待つミリ秒。初めは 60000）・`DK_NO_SANDBOX`（下の「困ったとき」）
+
+## 縦型・横型PVを自動編集する
+
+「この作品ができるまでを30秒のPVにして」と頼むか、通常のコマンドに `--mode pv --zentai 30 --fps 24` を追加します。作業フォルダに `dekiagari-pv.mp4` ができます。撮影済みなら、元と同じ作品・入口・作業フォルダ・撮影範囲を指定して `--kara kumitate` を追加すると再撮影を省けます。Webの撮影範囲は魅せるモードと同じです。追加のカメラ回転は使えません。
+
+完成映像の前半から動き出しを探し、制作工程を挟んで、撮影した完成映像を最初から最後まで流します。動きが見つからなければ冒頭の予告を省きます。指定の秒数に収まらない場合は必要な秒数を表示します。
+
+### 縦型にする・両方作る
+
+`--mode pv` と組み合わせます。撮影した画像、見出し、タイミングを共有します。
+
+| 指定 | サイズ | 既定の出力 |
+|---|---|---|
+| `--format landscape`（既定） | 1920×1080 | `dekiagari-pv.mp4` |
+| `--format portrait` | 1080×1920 | `dekiagari-pv-portrait.mp4` |
+| `--format both` | 横・縦 | 上記の2本 |
+
+両方を作るときは通常のコマンドに `--mode pv --format both --zentai 30 --fps 24` を追加します。両方に `--mp4 demo.mp4` を指定すると、横は `demo.mp4`、縦は `demo-portrait.mp4` です。時間割があれば、同じ設定に `--kara henshu --format portrait` を付けて縦だけ作れます。単独出力のときの `--mp4` には保存したいファイル名をそのまま指定します。
+
+縦版では全景と見出しの下に短いコードを置きます。冒頭と完成時は動きの集まる場所を自動で拡大します。複数箇所が同時に動く場合やカメラが大きく動く場合は意図と違う場所を追うことがあります。出力前の見本は `node scripts/henshu2.mjs --out "<作業フォルダ>" --format portrait --mihon auto` で `mihon-portrait/ichiran.jpg` に作れます。
+
+### 撮影から作る
+
+初回は `--kara` を付けずに実行します。動きが映らない場合に処理を止めたいときは `--capture motion` を付けてください。静止画も扱う場合は既定の `--capture auto` で、静止作品の完成画面は2秒です。
+
+```sh
+node scripts/tsukuru.mjs --moto "<作品フォルダ>" --entry scene.py --mode pv --capture motion --fps 24 --zentai 30
+```
+
+- **Blender** はキーフレームを調べ、作品のカメラと実効fpsで開始から終了までを撮ります。欠落や復号エラーが出たら原因を確認し、同じ設定で `--kara kaku` から再試行してください。物理演算だけの動きなどは検出できないことがあります。
+- **Web** は読み込み後の画面を既定で4秒間撮ります。必要に応じて `--matsu 500`（待ち時間、ミリ秒）や `--ugoki_byo 9`（撮影秒数）を指定します。撮り直しは `--kara toru` からです。静止画と動作の判定は画面の変化によるため、読み込み表示やカーソルが動作扱いになる場合があります。
+- **再生ボタン** は自分で動作を確認したローカル作品でのみ `--start-button "#play"` のようにIDを1つ指定します。オフラインのPC幅で、表示中の通常のボタンを1回だけ押します。フォーム・リンクは使えません。ボタンの処理に購入・送信などが含まれる場合は指定しないでください。
+
+見出しは `chapters`、手入力の `midashi.txt`、自動生成の順に優先します。日本語のBlender作品では節コメントから部品名などを拾います。公開前に見出しと映像の対応、作品画面内の個人情報を確認してください。
+
+### 初回の確認を手元で試す
+
+Claude Code に頼む場合は、次の操作をスキルが行います。手動で試す場合は上の `tsukuru.mjs` のコマンドに次の指定を加えます。
+
+1. `--doctor` で前提ソフトと記録フォルダを確認します。作品は実行しません。履歴が一致するかは作成時に調べます。
+2. `--mode pv --format both --zentai 30 --fps 24 --preview` で撮影し、`mihon/ichiran.jpg` と `mihon-portrait/ichiran.jpg` を確認します。動作が必須なら `--capture motion` を加えます。Python・Blenderは先に `--shitami` で下見してください。
+3. 同じ設定で `--preview` と再生ボタンの指定を外し、`--kara henshu` を加えると、再撮影せずに2本を書き出せます。見本が不要なら最初から `--preview` を省けます。
 
 ## 変わったところを大きく見せる
 
@@ -171,7 +217,9 @@ Web では `--entry` のページから、記録内のリンクや CSS・JS の�
 | 項目 | 初めの値 | 中身 | 作り直す段 |
 | --- | --- | --- | --- |
 | `lang` | `"ja"` | 画面の言葉。`"ja"` か `"en"` | `kumitate` |
-| `mode` | `"kiroku"` | 従来の記録。見せ場に時間を配るときは `"miseru"` | Web は `toru`、ほかは `kumitate` |
+| `mode` | `"kiroku"` | 従来の記録。見せ場重視は `"miseru"`、縦型・横型PVは `"pv"` | Web は `toru`、ほかは `kumitate` |
+| `format` | `"landscape"` | PVの向き。縦は `"portrait"`、両方は `"both"` | `henshu` |
+| `capture` | `"auto"` | PVの完成動作が必須なら `"motion"` | Web は `toru`、Blender は `kaku` |
 | `matsu` | `80` | Web 撮影時の待ち時間（ミリ秒、0〜30000） | `toru` |
 | `scope` | `"linked"` | Web の魅せるモードで関連ページを追う。`"all"` で入口固定・全ファイル対象 | `toru` |
 | `chapters` | `{}` | 魅せるモードの手の番号と見出し | `kumitate` |

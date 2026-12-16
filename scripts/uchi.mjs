@@ -274,7 +274,7 @@ for (const e of events) mark(e.file,e.lines);
 const LD = L.map((t, i) => fuseru(t, confIdx.get(i) || false));
 for (const e of events) e.fileD = fuseru(e.file);   // 画面のファイル名の札は、伏せた形を出す
 { const fs2 = [...new Set(events.map(e => e.fileD))]; console.log(`動画の左に出てくるファイル ${fs2.length}：${fs2.slice(0, 15).join('、')}${fs2.length > 15 ? ' …' : ''}`); }
-if (fuseru.count()) console.log(`伏せた所 ${fuseru.count()}（鍵・ホームフォルダ・メールアドレスなど。画面に出す字だけ）`);
+console.log(`伏せた所 ${fuseru.count()}（コードなどの表示文字のみ。作品画面の個人情報は自動で隠せません）`);
 fs.writeFileSync(path.join(OUT, 'uchi.json'), JSON.stringify({ entry: info.entry, kind: KIND, moto: info.moto, prompts: info.prompts, start: info.start, end: info.end, recs: recs.length, L, LD, compact:true, baseFiles, events }));
 const adds = events.filter(e => e.kind === 'add' && !e.base);
 console.log(`記録 ${recs.length} 手 → 打つ手 ${adds.length}・消す手 ${events.filter(e=>e.kind==='del').length}（行 ${L.length} 種）`);

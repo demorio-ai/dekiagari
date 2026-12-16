@@ -8,12 +8,12 @@ import { projectFile, utsusu } from './settei.mjs';
 const digest = data => crypto.createHash('sha256').update(data).digest('hex');
 const key = s => ['win32','darwin'].includes(process.platform) ? s.toLowerCase() : s;
 
-export function prepareProject(u,dir) {
+export async function prepareProject(u,dir) {
   const base = path.join(dir,'ba'), blobs = path.join(dir,'data'), src = path.join(dir,'src');
   const initial = u.baseFiles || {};
   const known = new Set([...Object.keys(initial),...u.events.map(e=>e.file)].map(key));
   if (!projectFile(u.entry)) throw new Error('入口の場所を確認してください');
-  fs.rmSync(base,{recursive:true,force:true});
+  await fs.promises.rm(base,{recursive:true,force:true});
   for (const d of [base,blobs,src]) fs.mkdirSync(d,{recursive:true});
   const {tag} = utsusu(u.moto,base,u.entry,{skip:f=>known.has(key(f))});
   const files = new Map(), history = new Map(), frames = {}, jobs = new Map(), ids = {};
@@ -60,9 +60,9 @@ export function prepareProject(u,dir) {
 export async function inProject(dir,env,run) {
   const cwd = fs.mkdtempSync(path.join(dir,'worker-'));
   try {
-    fs.cpSync(path.join(dir,'ba'),cwd,{recursive:true,mode:fs.constants.COPYFILE_FICLONE});
+    await fs.promises.cp(path.join(dir,'ba'),cwd,{recursive:true,mode:fs.constants.COPYFILE_FICLONE});
     return await run({cwd,env:{...env,DK_ROOT:cwd,DK_MANIFEST:path.join(dir,'deps.json'),PYTHONDONTWRITEBYTECODE:'1'}});
   } finally {
-    fs.rmSync(cwd,{recursive:true,force:true,maxRetries:5,retryDelay:100});
+    await fs.promises.rm(cwd,{recursive:true,force:true,maxRetries:5,retryDelay:100});
   }
 }

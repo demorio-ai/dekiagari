@@ -76,7 +76,56 @@
   .show.hero #code,.show.hero #bottom { display:none }
   .show.hero #story { top:0; height:102px; font-size:54px }
   .show.hero #credits { top:981px; height:90px; font-size:30px }
+  .show.pv { --accent:#ff785c; --teal:#a9ddd3; background:#111619 }
+  .pv #story { left:52px; font-size:76px }
+  .pv #credits { left:52px; width:1816px; font-size:34px }
+  .pv.hero #story { height:88px; font-size:60px }
+  .pv.hero #story::before { content:''; width:24px; height:24px; background:var(--accent); border-radius:50% }
+  .pv.hero #credits { top:992px; height:88px; font-size:36px }
+  .pv #counter { font-size:36px }
+  .pv #bottom { top:1008px; left:52px; width:1816px }
+  .pv #bar { height:7px }
+  #mast,#lens,#ticker,#ex,#scope,#guide {display:none}
+  html:has(.pv.vertical),.pv.vertical {width:1080px;height:1920px;background:#101519;color:#fff6e6}
+  .vertical #bottom,.vertical #code,.vertical #credits {display:none}
+  .vertical #mast,.vertical #ticker {position:absolute;display:flex;align-items:center;justify-content:space-between;left:56px;width:968px}
+  .vertical #mast {top:86px;height:76px;font-weight:700;font-size:44px;letter-spacing:.025em}
+  #medium {display:flex;gap:23px;align-items:center;max-width:550px;overflow:hidden;white-space:nowrap}
+  #medium::before {content:'';flex:none;height:32px;width:32px;background:var(--accent);border-radius:50%}
+  #section {color:#c7cecf;font-size:39px;font-weight:650;font-variant-numeric:tabular-nums}
+  .vertical #story,.vertical.hero #story {left:56px;width:968px;top:758px;height:172px;gap:26px;font-size:84px;line-height:1.18;letter-spacing:0}
+  .vertical.hero #story::before {display:none}
+  .vertical #chapter {font-size:76px;padding-right:26px}
+  .vertical #headline {min-width:0;white-space:normal;overflow-wrap:anywhere;line-break:strict;text-wrap:balance}
+  .vertical #ticker {top:1662px;height:78px;gap:12px;font-size:38px;font-weight:650;color:#d1d7d4;white-space:nowrap}
+  #tRight {color:var(--teal);font-variant-numeric:tabular-nums}
+  .vertical #guide {display:block;position:absolute;left:56px;top:1774px;width:968px;height:9px;border-radius:6px;overflow:hidden;background:#393f42}
+  #elapsed {background:var(--accent);height:100%}
+  .vertical #lens,.vertical #ex {position:absolute;top:964px;left:56px;width:968px;height:652px;overflow:hidden;border-radius:22px}
+  .vertical.hero.tracking #lens {display:block;background:#222}
+  #zoom {position:absolute;left:0;top:0;display:block}
+  .vertical.hero.tracking #scope {display:block;position:absolute;height:9px;background:var(--accent);top:710px}
+  .vertical:not(.hero) #ex {display:block;background:#192125;border:2px solid #303b40}
+  .vertical #exTop {display:flex;gap:20px;align-items:center;height:88px;padding:0 32px;background:#242e33;color:#dfe5e2;font:600 39px var(--mono)}
+  #exName {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #exTop::before {content:'</>';color:var(--teal);font:700 38px var(--mono)}
+  #excerpt {padding:25px 0;overflow:hidden}
+  #excerpt .ln {height:auto;min-height:72px;font:42px/72px var(--mono);padding-right:22px}
+  #excerpt .ln .tx {white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2}
+  #excerpt .ln .no {flex-basis:120px;padding-right:24px;font:36px/72px var(--mono);color:#a7b1b8}
+  #excerpt .ln.now .no {color:var(--teal)}
+  #excerpt .ln.now {box-shadow:inset 7px 0 var(--teal)}
+  #excerpt .empty {padding:40px;color:#a9ddd3;font:700 52px var(--ui);overflow-wrap:anywhere}
+  .vertical.prepare #story {top:190px}
+  .vertical.prepare #ex {top:404px;height:1212px}
+  .vertical.hero:not(.tracking) #story {top:1100px}
 </style></head><body>
+<div id="mast"><span id="medium"></span><span id="section"></span></div>
+<div id="scope"></div>
+<div id="lens"><img id="zoom"></div>
+<div id="ex"><div id="exTop"><span id="exName"></span></div><div id="excerpt"></div></div>
+<div id="ticker"><span id="tLeft"></span><span id="tRight"></span></div>
+<div id="guide"><div id="elapsed"></div></div>
 <div id="story"><span id="chapter"></span><span id="headline"></span></div>
 <div id="credits"><span id="detail"></span><span id="counter"></span></div>
 <div id="top"><span id="tl"></span><span id="tp"></span></div>
@@ -89,6 +138,7 @@
 <div id="over"><div id="cap"></div><div id="kazu"></div></div>
 <script>
 const P = window.PLAN, L = P.L, E = P.events, $ = id => document.getElementById(id);
+const vertical=P.format==='portrait';
 // 画面の言葉（kotoba.mjs。設定の lang と kotoba）。{n} などに数を入れる
 const TX = P.T, fill = (s, o) => s.replace(/\{(\w+)\}/g, (m, k) => k in o ? o[k] : m);
 const CAT_ID = { '骨組み': 'cat_hone', '見た目': 'cat_mitame', '動き': 'cat_ugoki', 'しくみ': 'cat_shikumi', 'コード': 'cat_code', 'データ': 'cat_data', '図': 'cat_zu', '形': 'cat_katachi', '色': 'cat_iro', '光とカメラ': 'cat_hikari' };
@@ -155,6 +205,7 @@ function codeAt(k, f) {
 }
 const topFor = (cur, len) => clamp(cur - VISL * 0.62, 0, Math.max(0, len - VISL));
 function drawCode(k, f, t0, t, blinkOn, dimAll = false) {
+  if (vertical) return E[k]?.size || 0;
   const { rows, cur } = codeAt(k, f);
   const prev = k > 0 && E[k-1].file === E[k].file && E[k-1].offset === E[k].offset ? codeAt(k - 1, 1) : { rows, cur };
   const top = topFor(prev.cur, prev.rows.length) + (topFor(cur, rows.length) - topFor(prev.cur, prev.rows.length)) * ease((t - t0) / 0.3);
@@ -192,12 +243,14 @@ async function screens(dev, k, f, sw, t0, t) {
 }
 async function burst(dev, b, lt) {
   if (!P.box[dev] || !P.bursts[b] || !P.bursts[b][dev]) return;
-  const fr = P.bursts[b][dev]; let j = 0; while (j + 1 < fr.length && fr[j + 1].t <= lt) j++;
+  const fr = P.bursts[b][dev]; let j = 0; while (j + 1 < fr.length && fr[j + 1].t <= lt + (P.pv ? 0.00051 : 0)) j++;
   const A = $(dev + 'A'), Bn = $(dev + 'B');
   // --mawaru：できあがりの動きも、回るカメラで描き直したコマ（mawasu.mjs）があれば、そちらを見せる
   const mi = P.mawasu && dev === 'pc' ? Math.round(NOW * P.fps) - P.mawasu.f0 : -1;
   const mj = mi >= 0 && mi < P.mawasu.B.length ? P.mawasu.B[mi] : null;
   await setImg(Bn, fileUrl(mj || fr[j].jpg)); A.style.visibility = 'hidden';
+  if (vertical && dev==='pc' && document.body.classList.contains('tracking'))
+    await closeUp(Bn.src,fr[j].t);
   Bn.style.width = P.box[dev].w + 'px'; Bn.style.transform = 'none'; Bn.style.opacity = 1;
 }
 const mmss = ms => { const s = Math.round(ms / 1000); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
@@ -219,10 +272,101 @@ function info(cat, label, lines, delta) {
 const SPEED = P.speed;   // kumitate2 が決めた倍率
 function bottom(stateText, t, real) {
   $('state').textContent = stateText;
-  $('barf').style.width = (clamp((t - 2.5) / (P.mainEnd - 2.5), 0, 1) * 100) + '%';
+  $('barf').style.width = (clamp((t - (P.pv?.buildStart ?? 2.5)) / (P.mainEnd - (P.pv?.buildStart ?? 2.5)), 0, 1) * 100) + '%';
   $('clock').textContent = fill(TX.jikoku, { ima: mmss(real), zentai: mmss(P.realTotal) }); $('speed').textContent = fill(TX.sokudo, { n: SPEED });
 }
 const flags = txt => { for (const d of ['pc', 'sp']) { $(d + 'F').style.display = txt ? 'block' : 'none'; $(d + 'F').textContent = txt || ''; } };
+
+async function closeUp(src,time) {
+  const path=P.focus, hi=path.findIndex(s=>s.t>=time);
+  const b=path[hi<0 ? path.length-1 : hi], a=hi>0 ? path[hi-1] : b;
+  const r=a===b ? 0 : (time-a.t)/(b.t-a.t);
+  const zoom=$('zoom');
+  await setImg(zoom,src);
+  const w=2.35*P.W,h=w*zoom.naturalHeight/zoom.naturalWidth;
+  const x=clamp((a.x+(b.x-a.x)*r)*w-484,0,w-968);
+  const y=clamp((a.y+(b.y-a.y)*r)*h-326,0,h-652);
+  zoom.style.width=w+'px';
+  zoom.style.transform='translate('+(-x)+'px,'+(-y)+'px)';
+  const overviewWidth=P.box.pc.w*P.W/1350;
+  $('scope').style.left=x/w*overviewWidth+'px';
+  $('scope').style.width=968/w*overviewWidth+'px';
+}
+
+function shortCode(s,t,chapter,intro) {
+  // 小さい画面で1コマごとに全文が流れないよう、表示の更新をまとめる。
+  const start=chapter?.t ?? P.pv.buildStart, step=intro ? .14 : .48;
+  const tick=start+Math.floor((t-start)/step)*step;
+  const point=P.seg.findLast(x=>x.t0<=tick+1e-7 && (x.type==='add'||x.type==='del'));
+  const e=E[intro && t-start<.4 ? s.k : point?.k ?? s.k];
+  $('exName').textContent=e.fileD;
+  const deleting=e.kind==='del';
+  const lines=codeAt(e.k,deleting?0:1).rows, limit=intro ? 14 : 7;
+  const sample=[];
+  for(let i=0;i<Math.min(lines.length,e.at+Math.max(e.n,1));i++){
+    const text=lines[i].t.trimEnd();
+    if (/(?:^|[^a-zA-Z])[A-Za-z]:[\\/]|\/(?:Users|home)\//.test(text)) continue;
+    if(!text.trim() || /^\s*(?:#|\/\/|<!--)/.test(text))continue;
+    sample.push({text,num:i+1+(e.offset||0),now:i>=e.at});
+  }
+  const rows=sample.slice(-limit);
+  const excerpt=$('excerpt');
+  if(!rows.length) {
+    excerpt.innerHTML='<div class="empty"></div>';
+    excerpt.firstChild.textContent=P.pv.title || LB.seisaku;
+    return;
+  }
+  excerpt.innerHTML=rows.map(row=>'<div class="ln'+(row.now?(deleting?' del':' now'):'')+'"><span class="no">'+
+    row.num+'</span><span class="tx">'+hl(row.text.length>160 ? row.text.slice(0,159)+'…' : row.text,PY(e.file))+'</span></div>').join('');
+  let height=0;
+  for (const node of [...excerpt.children].reverse()) {
+    if (node.offsetHeight>limit*72) {
+      const tx=node.querySelector('.tx');
+      tx.textContent=tx.textContent.trimStart().slice(0,72)+'…';
+    }
+    height+=node.offsetHeight;
+    if (height>limit*72) node.remove();
+  }
+}
+
+function verticalStory(s,t,hero,intro,active,chapter) {
+  const tracking=hero && P.focus?.length>0;
+  const en=P.lang==='en', end=s.type==='kazu', start=s.type==='atama';
+  const body=document.body.classList;
+  body.add('vertical');
+  body.toggle('tracking',tracking);
+  body.toggle('prepare',!!intro);
+  $('medium').textContent=P.viewName;
+  $('section').textContent=hero ? (start ? (en?'Preview':'プレビュー') : LB.kansei) :
+    (en?'Chapter ':'制作中　')+String(active+1).padStart(2,'0')+' / '+String(P.chapters.length).padStart(2,'0');
+  if (hero && P.pv.title && !P.recorded && !start) $('headline').textContent=P.pv.title;
+  const head=$('headline');
+  head.style.fontSize='';
+  for(let px=84;head.scrollHeight>172 || head.scrollWidth>head.clientWidth+1;){
+    px-=2;
+    if(px<44) throw Error('縦版の見出しを短くしてください / Shorten the portrait headline');
+    head.style.fontSize=px+'px';
+  }
+  $('tLeft').textContent=hero ? $('detail').textContent : (en?'Step ':'工程　')+(s.k+1)+' / '+E.length;
+  $('tRight').textContent=hero ? (end ? $('counter').textContent : '') :
+    fill(TX.sokudo,{n:SPEED});
+  const left=$('tLeft');
+  left.style.fontSize='';
+  for(let px=38;$('ticker').scrollWidth>970;){
+    px-=2;
+    if(px<32) throw Error('縦版の下の文を短くしてください / Shorten the portrait footer');
+    left.style.fontSize=px+'px';
+  }
+  $('elapsed').style.width=clamp((t+1/P.fps)/P.end,0,1)*100+'%';
+  if(!hero) shortCode(s,t,chapter,intro);
+  for (const dev of DEVS) {
+    const box=$(dev+'box'), scale=P.W/1350;
+    box.style.left=(dev==='pc'?0:(P.box.pc.w+20)*scale)+'px';
+    box.style.top=(hero && !tracking ? 448 : 190)+'px';
+    box.style.transform='scale('+scale+')';
+    box.style.opacity=intro ? 0 : 1;
+  }
+}
 
 function story(s,t) {
   const hero = ['atama','masshiro','kansei','kazu'].includes(s.type);
@@ -232,13 +376,16 @@ function story(s,t) {
   const chapter = P.chapters[active];
   const en = P.lang === 'en';
   document.body.className = hero ? 'show hero' : 'show';
+  if (P.pv) document.body.classList.add('pv');
   const prompt = P.prompts.find(p=>p.i===E[s.k]?.prompt)?.midashi;
   $('chapter').textContent = hero || !chapter ? '' : String(active+1).padStart(2,'0');
   const headline = $('headline');
   headline.textContent = hero ? (start ? TX.hajime : LB.kansei) : prompt || chapter?.text || LB.seisaku;
+  if (hero && !start && P.pv?.title && !P.recorded)
+    headline.textContent = s.type==='kazu' ? P.pv.title : P.pv.title + '　/　' + LB.kansei;
   headline.style.fontSize = '';
   const width = 1830 - ($('chapter').offsetWidth || 0) - 28;
-  if (headline.scrollWidth > width) {
+  if (!vertical && headline.scrollWidth > width) {
     const px = parseFloat(getComputedStyle(headline).fontSize);
     headline.style.fontSize = Math.floor(px*width/headline.scrollWidth)+'px';
     if (parseFloat(headline.style.fontSize)<32) throw Error('見出しを短くしてください / Shorten the title');
@@ -250,12 +397,13 @@ function story(s,t) {
     : (prompt && chapter ? chapter.text : e.pageD && e.pageD !== e.fileD ? e.pageD : P.viewName) + '　/　' + e.fileD;
   counter.textContent = hero ? (s.type==='kazu' ? fill(TX.owari_3,stats) : P.viewName) :
     (en ? 'STEP ' : '工程 ') + (s.k+1) + ' / ' + E.length;
+  if (vertical) { verticalStory(s,t,hero,intro,active,chapter); return; }
   const code = $('code');
   code.style.width = intro ? '1160px' : '';
   code.style.transform = intro ? 'translateX(265px) scale(1.17)' : '';
   for (const dev of DEVS) {
     const box = $(dev+'box'), x = dev==='pc' ? 0 : 1060;
-    const scale = hero ? 1.34 : 1;
+    const scale = hero ? (P.pv ? 1.39 : 1.34) : 1;
     box.style.left = ((hero ? (1920-1350*scale)/2 : 530)+x*scale)+'px';
     box.style.top = (hero ? (1080-650*scale)/2 : 228)+'px';
     box.style.transform = 'scale('+scale+')';
@@ -272,7 +420,7 @@ window.render = async function (t) {
   const last = E.length - 1;
   if (P.show) story(S,t);
   if (S.type === 'atama') {
-    await burst('pc', S.burst, lt); await burst('sp', S.burst, lt);
+    await burst('pc', S.burst, lt + (S.offsetSec || 0)); await burst('sp', S.burst, lt + (S.offsetSec || 0));
     $('cap').style.opacity = clamp(lt / 0.3, 0, 1) * clamp((D - lt) / 0.3, 0, 1);
     band(-1, 1, 'kansei'); drawCode(last, 1, 0, 1e9, false, true);
     info('', '', 0, 0); bottom('', t, 0); return;
@@ -293,16 +441,22 @@ window.render = async function (t) {
     const e = E[S.k];
     const typEnd = S.typEnd ?? (S.type === 'del' ? D * 0.65 : Math.max(D * 0.5, D - ((e.pc.vis || (e.sp && e.sp.vis)) ? 0.28 : 0.04)));
     const fl = P.mawasu ? Math.max(0.04, Math.min(P.mawasu.fade, D - typEnd)) : 0.12;   // --mawaru：形が変わる所をゆっくり溶かす（mawasu.mjs と同じ決め方）
-    const f = e.base ? 1 : clamp(lt / typEnd, 0, 1);
-    const sw = e.base || (P.show && !P.mawasu && D < 0.16) ? 1 : clamp((lt - typEnd) / fl, 0, 1);
-    await screens('pc', S.k, f, sw, S.t0, t); await screens('sp', S.k, f, sw, S.t0, t);
+    const stepTime = lt + (P.pv ? 1/P.fps : 0);
+    const f = e.base ? 1 : clamp(stepTime / typEnd, 0, 1);
+    const sw = e.base || (P.show && !P.mawasu && D < 0.16) ? 1 : clamp((stepTime - typEnd) / (P.pv ? Math.min(fl,D-typEnd) : fl), 0, 1);
+    if (S.k >= P.pv?.previewFrom) {
+      await burst('pc', P.seg.find(s=>s.type==='kansei').burst, 0);
+    } else {
+      await screens('pc', S.k, f, sw, S.t0, t); await screens('sp', S.k, f, sw, S.t0, t);
+    }
     band(e.prompt); const n = drawCode(S.k, f, S.t0, t, f < 1 || blink);
     info(e.cat, S.type === 'del' ? TX.kesu + e.label : e.label, n, e.base ? 0 : (e.kind === 'del' ? -e.n : e.n));
     const r0 = S.k > 0 ? E[S.k - 1].real : 0; bottom(S.type === 'del' ? TX.keshiteiru : TX.utteiru, t, r0 + (e.real - r0) * f); return;
   }
   if (S.type === 'ugoki' || S.type === 'kansei' || S.type === 'kazu') {
     const k = S.k, e = E[k];
-    const blt = S.type === 'kazu' ? 99 : lt;
+    const last = P.pv && S.type==='kansei' && Math.round((S.t1-t)*P.fps)===1;
+    const blt = S.type === 'kazu' || last ? Infinity : lt;
     await burst('pc', S.burst ?? P.seg.find(s => s.type === 'kansei').burst, blt); await burst('sp', S.burst ?? P.seg.find(s => s.type === 'kansei').burst, blt);
     flags(S.type === 'ugoki' ? TX.ugoki : '');
     band(e.prompt, 1, S.type === 'ugoki' ? null : 'kansei');

@@ -27,7 +27,7 @@ const FPS = P.fps, TOKE = +arg('toke', 0.28), KAKI = arg('kaki', 'eevee');
   const yomu = f => { try { return fs.readFileSync(path.join(OUT, f)); } catch { return ''; } };
   const tag = crypto.createHash('sha1').update(yomu('uchi.json')).update(yomu(WEB ? 'toru2.json' : 'kaku/cam.json')).update(WEB ? '' : yomu('kaku/deps.json')).update(KAKI).update(String(P.show)).digest('hex');
   const tp = path.join(md, '_tag.txt');
-  if ((fs.existsSync(tp) ? fs.readFileSync(tp, 'utf8') : '') !== tag) { fs.rmSync(md, { recursive: true, force: true }); fs.mkdirSync(md, { recursive: true }); fs.writeFileSync(tp, tag); }
+  if ((fs.existsSync(tp) ? fs.readFileSync(tp, 'utf8') : '') !== tag) { await fs.promises.rm(md, { recursive: true, force: true }); fs.mkdirSync(md, { recursive: true }); fs.writeFileSync(tp, tag); }
 }
 const HEI = Math.max(1, +arg('heiretsu', Math.max(1, Math.min(4, Math.floor(os.cpus().length / 6)))));
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
@@ -81,7 +81,7 @@ for (let f = f0; f < f1; f++) {
 
 // 前に描いた絵のうち、もう使わない物を消す（できあがりのコマは毎回描き直す）
 const keep = new Set([...need.values()].flatMap(m => [...m.keys()]));
-for (const f of fs.readdirSync(md)) if (f !== '_tag.txt' && !keep.has(path.join(md, f))) fs.rmSync(path.join(md, f), { force: true });
+for (const f of fs.readdirSync(md)) if (f !== '_tag.txt' && !keep.has(path.join(md, f))) await fs.promises.rm(path.join(md, f), { force: true });
 let nDraw = 0, nMawaranai = 0;
 
 if (!WEB) {

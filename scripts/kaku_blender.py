@@ -100,10 +100,33 @@ def orbit_margin(cam, cm, pivot, width, height):
                 back = max(back, projected)
     return back
 
+def final_scene(script):
+    reset()
+    n, err = run(script)
+    with open(script, encoding='utf-8') as f:
+        if err or n != len(f.read().split('\n')):
+            print('完成スクリプトの実行に失敗しました (行数 %d)' % n, file=sys.stderr)
+            sys.exit(1)
+    return bpy.context.scene
+
+def has_motion(sc):
+    def keyed(block):
+        data = getattr(block, 'animation_data', None)
+        return bool(data and (data.action or data.drivers or data.nla_tracks))
+    if keyed(sc) or keyed(sc.world):
+        return True
+    for obj in sc.objects:
+        data = getattr(obj, 'data', None)
+        if keyed(obj) or keyed(data) or keyed(getattr(data, 'shape_keys', None)):
+            return True
+        for mat in getattr(data, 'materials', ()):
+            if keyed(mat) or keyed(getattr(mat, 'node_tree', None)):
+                return True
+    return False
+
 if MODE == 'kamera':
     script, out, W, H = args[1], args[2], int(args[3]), int(args[4])
-    reset(); run(script)
-    sc = bpy.context.scene
+    sc = final_scene(script)
     bpy.context.view_layer.update()   # 位置と向きを計算し直してから読む（しないと、向きを付ける前のカメラになる）
     has_light = any(o.type == 'LIGHT' for o in sc.objects)
     if sc.camera:
@@ -129,10 +152,11 @@ if MODE == 'kamera':
         cam['orbit_back'] = orbit_margin(cam, cm, Vector(cam['pivot']), W, H)
     cam['has_light'] = has_light
     # 動き：場面に動き（キー）があれば、できあがりの動きも描く（kaku.mjs が anime で）
-    animated = any(o.animation_data and o.animation_data.action for o in sc.objects) or any(
-        getattr(o, 'data', None) is not None and getattr(o.data, 'shape_keys', None) and o.data.shape_keys.animation_data for o in sc.objects)
-    if animated and sc.frame_end > sc.frame_start:
-        cam['anim'] = {'f0': sc.frame_start, 'f1': sc.frame_end, 'fps': sc.render.fps / (sc.render.fps_base or 1)}
+    cam['keyed'] = has_motion(sc)
+    cam['version'] = bpy.app.version_string
+    if cam['keyed'] and sc.frame_end > sc.frame_start:
+        cam['anim'] = {'f0': sc.frame_start, 'f1': sc.frame_end, 'fps': sc.render.fps / sc.render.fps_base,
+                       'rate': sc.render.fps, 'base': sc.render.fps_base}
     json.dump(cam, open(out, 'w'))
     sys.exit(0)
 
@@ -177,13 +201,19 @@ if MODE == 'anime':
     # できあがりの動きを、コマ f0〜f1 だけ描く（kaku.mjs が何組かに分けて同時に動かす）。JPEG で f0001.jpg …
     script, outdir, cam_path, W, H, KAKI, f0, f1 = args[1], args[2], args[3], int(args[4]), int(args[5]), args[6], int(args[7]), int(args[8])
     cam = json.load(open(cam_path))
-    reset(); run(script)
+    sc = final_scene(script)
+    anim = cam['anim']
+    if (sc.frame_start != anim['f0'] or sc.frame_end != anim['f1'] or
+            sc.render.fps != anim['rate'] or sc.render.fps_base != anim['base'] or
+            not (sc.frame_start <= f0 <= f1 <= sc.frame_end)):
+        raise RuntimeError('完成場面の時間設定が撮影中に変わりました')
     sc = setup(cam, W, H, KAKI, own_cam=True)
     r = sc.render; r.image_settings.file_format = 'JPEG'; r.image_settings.quality = 90
     for f in range(f0, f1 + 1):
         sc.frame_set(f); r.filepath = os.path.join(outdir, 'f%04d.jpg' % f)
         with contextlib.redirect_stdout(io.StringIO()):
-            _render(write_still=True)
+            if 'FINISHED' not in _render(write_still=True):
+                raise RuntimeError('コマ %d を描けませんでした' % f)
     sys.exit(0)
 
 if MODE == 'mawasu':

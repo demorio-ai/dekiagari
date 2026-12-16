@@ -10,6 +10,8 @@ import { workSettei } from './settei.mjs';
 import { kotoba } from './kotoba.mjs';
 import { makeFuseru } from './fuseru.mjs';
 import { scopeOf, highlights } from './routes.mjs';
+import { buildPv } from './pv.mjs';
+import { sizes } from './portrait.mjs';
 import { edit, chapters } from './miseru.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
@@ -25,7 +27,8 @@ const W = 1920, H = 1080, FPS = +ST.fps || 30;
 // 画面の枠：web は PC とスマホ、図・グラフ・立体は1つの大きな枠
 const BOX = T.dev.sp ? { pc: { w: 1040, h: 650 }, sp: { w: 290, h: 650 } } : { pc: { w: 1350, h: 650 } };
 for (const k of Object.keys(BOX)) { BOX[k].s = BOX[k].w / T.dev[k].width; BOX[k].vh = BOX[k].h / BOX[k].s; }
-const show = ST.mode === 'miseru';
+const pv = ST.mode === 'pv';
+const show = pv || ST.mode === 'miseru';
 if ((T.scope || 'all') !== scopeOf(U,ST) || !T.rows.length ||
     T.rows.some((r,i)=>U.events[r.k]?.k !== r.k || (i && r.k<=T.rows[i-1].k)))
   throw new Error('撮影対象が合いません。--kara toru から作り直してください');
@@ -52,7 +55,7 @@ const dur = cps => ev.map((e, i) => {
 });
 let lo = 20, hi = 20000;
 for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; const s = dur(m).reduce((a, b) => a + b, 0); if (s > MAIN) lo = m; else hi = m; }
-const CPS = (lo + hi) / 2, cut = show ? edit(ev, rows, MAIN, FPS, headings) : null;
+const CPS = (lo + hi) / 2, cut = show && !pv ? edit(ev, rows, MAIN, FPS, headings) : null;
 const D = cut?.D || dur(CPS);
 
 // 2. 本当の時刻：記録ごとに、前の記録（か頼み）から、その記録の時刻まで、字の量で割りふる
@@ -81,34 +84,51 @@ const realEnd = real.at(-1);
 const lastK = {}; ev.forEach(e => lastK[e.rec] = e.k);
 const finalB = T.bursts.find(b => b.final);
 if (!finalB || Object.keys(BOX).some(k=>!finalB[k]?.length)) throw new Error('完成画面がありません。--kara toru から作り直してください');
-// 動いている所の長さ。図・グラフ・立体の止め絵は、できあがりを長く見せすぎない
-const blen = (b, cap = (U.kind || 'web') === 'web' ? 4.4 : 2.2) => Math.min(cap, Math.max(b.pc.at(-1)?.t || 0, b.sp?.at(-1)?.t || 0));
-// 動いている画面：選び方は erabi.mjs（toru2 と同じ）。撮れていない物は外す
-const { ugokiRec } = ugokiErabi(ev, U.L, +arg('ugoki', 2));
-for (const p of Object.keys(ugokiRec)) if (!T.bursts.find(b => b.rec === ugokiRec[p] && !b.final)) delete ugokiRec[p];
-// 上の帯の文：書いてある頼みだけ、頼みが替わる所で間を取って打って見せる（何も書いていなければ間は取らない）
-const midaOpt = arg('midashi', '');   // jissai：初めて作る時、元の頼みの文を書きこんでおく
-let MID = readMidashi(OUT, U.prompts);
-// midashi.txt が無い時だけ作る（書いた物は上書きしない）
-if (!fs.existsSync(midashiPath(OUT))) { writeDefault(OUT, U.prompts, { jissai: midaOpt === 'jissai' }); MID = readMidashi(OUT, U.prompts); }
-if (MID.zure) console.log('！ midashi.txt を作った時と頼みの数がちがいます。番号がずれているかもしれません（消すと作り直します）');
-const hasText = i => !!MID.texts[U.prompts.findIndex(p => p.i === i)];
-const seg = []; let t = 0;
-const add = (type, d, o = {}) => { seg.push({ type, t0: +t.toFixed(3), t1: +(t + d).toFixed(3), ...o }); t += d; };
-add('atama', 2.0, { burst: T.bursts.indexOf(finalB) });
-add('masshiro', 0.5);
-let curPrompt = null;
-ev.forEach((e, i) => {
-  if (e.prompt !== curPrompt) { if (hasText(e.prompt)) add('tanomi', 1.15, { prompt: e.prompt, k: i }); curPrompt = e.prompt; }
-  const v = vis(rows[i]);
-  const typeTime = cut ? cut.typing[i] : e.kind === 'del' ? D[i] * 0.65 : D[i] - (v ? 0.28 : 0.04);
-  add(e.kind, D[i], { k: i, typEnd: +typeTime.toFixed(3) });
-  const b = T.bursts.find(b => b.rec === e.rec && !b.final);
-  if (lastK[e.rec] === e.k && b && ugokiRec[e.prompt] === e.rec) add('ugoki', blen(b, 3.4), { burst: T.bursts.indexOf(b), k: i });
-});
-const mainEnd = t;
-add('kansei', blen(finalB, T.kansei ? T.kansei + 2.6 : undefined) + 0.3, { burst: T.bursts.indexOf(finalB), k: ev.length - 1 });
-add('kazu', show ? 1.8 : 3.2, { k: ev.length - 1 });
+// 手入力の見出しだけを引き継ぐ。旧版で依頼文から自動転記された行は除く。
+if (pv && !Object.keys(headings).length) {
+  const mid = readMidashi(OUT, U.prompts);
+  const mask = makeFuseru(ST.fuseru || {});
+  if (!mid.zure) U.prompts.forEach((p,j)=>{
+    const title = mid.texts[j]?.trim();
+    const original = String(p.text || '').split(/\r?\n/).map(l=>mask(l)).join(' ').replace(/\s+/g,' ').trim();
+    if (!title || original.includes(title) || title === original.slice(0,40)) return;
+    const k = ev.findIndex(e=>e.prompt===p.i);
+    if (k>=0) headings[k] = title;
+  });
+}
+const movie = pv ? buildPv({events:ev, rows, source:T, settings:ST, lines:U.LD, headings, fps:FPS, kind:U.kind}) : null;
+let seg, t, mainEnd;
+if (movie) {
+  ({seg,end:t,mainEnd} = movie);
+} else {
+  const blen = (b, cap = (U.kind || 'web') === 'web' ? 4.4 : 2.2) => Math.min(cap, Math.max(b.pc.at(-1)?.t || 0, b.sp?.at(-1)?.t || 0));
+  // 動いている画面：選び方は erabi.mjs（toru2 と同じ）。撮れていない物は外す
+  const { ugokiRec } = ugokiErabi(ev, U.L, +arg('ugoki', 2));
+  for (const p of Object.keys(ugokiRec)) if (!T.bursts.find(b => b.rec === ugokiRec[p] && !b.final)) delete ugokiRec[p];
+  // 上の帯の文：書いてある頼みだけ、頼みが替わる所で間を取って打って見せる（何も書いていなければ間は取らない）
+  const midaOpt = arg('midashi', '');   // jissai：初めて作る時、元の頼みの文を書きこんでおく
+  let MID = readMidashi(OUT, U.prompts);
+  // midashi.txt が無い時だけ作る（書いた物は上書きしない）
+  if (!fs.existsSync(midashiPath(OUT))) { writeDefault(OUT, U.prompts, { jissai: midaOpt === 'jissai' }); MID = readMidashi(OUT, U.prompts); }
+  if (MID.zure) console.log('！ midashi.txt を作った時と頼みの数がちがいます。番号がずれているかもしれません（消すと作り直します）');
+  const hasText = i => !!MID.texts[U.prompts.findIndex(p => p.i === i)];
+  seg = []; t = 0;
+  const add = (type, d, o = {}) => { seg.push({ type, t0: +t.toFixed(3), t1: +(t + d).toFixed(3), ...o }); t += d; };
+  add('atama', 2.0, { burst: T.bursts.indexOf(finalB) });
+  add('masshiro', 0.5);
+  let curPrompt = null;
+  ev.forEach((e, i) => {
+    if (e.prompt !== curPrompt) { if (hasText(e.prompt)) add('tanomi', 1.15, { prompt: e.prompt, k: i }); curPrompt = e.prompt; }
+    const v = vis(rows[i]);
+    const typeTime = cut ? cut.typing[i] : e.kind === 'del' ? D[i] * 0.65 : D[i] - (v ? 0.28 : 0.04);
+    add(e.kind, D[i], { k: i, typEnd: +typeTime.toFixed(3) });
+    const b = T.bursts.find(b => b.rec === e.rec && !b.final);
+    if (lastK[e.rec] === e.k && b && ugokiRec[e.prompt] === e.rec) add('ugoki', blen(b, 3.4), { burst: T.bursts.indexOf(b), k: i });
+  });
+  mainEnd = t;
+  add('kansei', blen(finalB, T.kansei ? T.kansei + 2.6 : undefined) + 0.3, { burst: T.bursts.indexOf(finalB), k: ev.length - 1 });
+  add('kazu', show ? 1.8 : 3.2, { k: ev.length - 1 });
+}
 
 // 4. カメラ（PC とスマホで別々）：変わった所が見えていなければ、上から4分の1の所に来るよう動かす
 const cam = { pc: [], sp: [] };
@@ -133,9 +153,20 @@ const source = fs.existsSync(sourcePath) ? JSON.parse(fs.readFileSync(sourcePath
 const recorded = !!(source.mismatch || source.differs?.length);
 if (recorded) console.log('現在のファイルと記録に違いがあります。最後は記録上の状態として表示します');
 if (ev[0].base && !ST.kotoba?.hajime) fzKotoba.hajime = ST.lang === 'en' ? 'How it changed' : 'ここまで変わる';
+if (pv && !ST.kotoba?.hajime && !ev[0].base) fzKotoba.hajime = ST.lang === 'en' ? 'How it was built' : U.kind === 'blender' ? '3D作品ができるまで' : '作品ができるまで';
+if (movie?.info.title) {
+  movie.info.title = fzK(movie.info.title);
+  if (!ST.kotoba?.hajime && !ev[0].base) fzKotoba.hajime = movie.info.title+'ができるまで';
+}
+if (pv && !ST.kotoba?.owari_4) fzKotoba.owari_4 = fzK(ST.lang==='en' ? 'Replayed from Claude Code history' : 'Claude Code の作業履歴から再現');
+if (pv && !ST.kotoba?.owari_1 && !ST.kotoba?.owari_2) {
+  fzKotoba.owari_1 = ST.lang==='en' ? 'About {fun} min of work' : '制作時間　約{fun}分';
+  fzKotoba.owari_2 = ' /　'+ev.length+(ST.lang==='en' ? ' steps' : '工程');
+}
 const plan = {
-  show, recorded, lead: cut?.lead || 0,
-  chapters: show ? chapters(ev, seg, {...ST, chapters:headings, kind:U.kind, entry:U.entry}, fzK) : [],
+  ...(pv ? {sizes} : {}),
+  show, recorded, pv: movie?.info, lead: movie?.lead ?? cut?.lead ?? 0,
+  chapters: show ? chapters(ev, seg, {...ST, chapters:movie?.labels ?? headings, kind:U.kind, entry:U.entry}, fzK) : [],
   W, H, fps: FPS, box: BOX, end: +t.toFixed(3), mainEnd: +mainEnd.toFixed(3), cps: Math.round(CPS),
   L: U.LD, file: ev[0].fileD, kind: U.kind || 'web', lang: ST.lang, T: fzKotoba, viewName: fzKotoba['view_' + (U.kind || 'web')],
   events: ev.map((e, i) => ({ k: i, sourceK:e.sourceK, pageD:e.page && fzK(e.page), rec: e.rec, prompt: e.prompt, file: e.file, fileD: e.fileD, kind: e.kind, at:e.at-(e.offset||0), offset:e.offset, size:e.size, n:e.n, chars: e.chars, cat: e.cat, label: e.label, lines: e.lines, del: e.del,
@@ -146,8 +177,11 @@ const plan = {
   recs: U.recs, realTotal: realEnd - real0, seg,
 };
 // 早回しの倍率は、ここで1回だけ決める（画面の数字とこの表示を同じにする）
-plan.speed = Math.max(1, Math.round(plan.realTotal / 1000 / Math.max(0.1, plan.mainEnd - 2.5)));
+plan.speed = Math.max(1, Math.round(plan.realTotal / 1000 / Math.max(0.1, plan.mainEnd - (movie?.info.buildStart ?? 2.5))));
 fs.writeFileSync(path.join(OUT, 'plan2.json'), JSON.stringify(plan));
-console.log(`動画 ${t.toFixed(1)}秒（本編 ${(mainEnd - 2.5).toFixed(1)}秒・${show ? '魅せる' : '記録'}）・場面 ${seg.length}・動いている画面 ${seg.filter(s => s.type === 'ugoki').length}`);
+if (movie) {
+  const {intro,build,play,hold,total} = movie.info;
+  console.log('PV '+total+'コマ（冒頭 '+intro+'・制作 '+build+'・完成 '+play+'・余韻 '+hold+'）');
+} else console.log(`動画 ${t.toFixed(1)}秒（本編 ${(mainEnd - 2.5).toFixed(1)}秒・${show ? '魅せる' : '記録'}）・場面 ${seg.length}・動いている画面 ${seg.filter(s => s.type === 'ugoki').length}`);
 for (const s of seg) if ((s.type === 'add' || s.type === 'del') && rows[s.k].warn) console.log(`要確認 ${s.t0}〜${s.t1}秒（手 ${s.k}）`);
 console.log(`実際の作業 ${(plan.realTotal / 60000).toFixed(1)}分 → 約${plan.speed}倍の早回し`);

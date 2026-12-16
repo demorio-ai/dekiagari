@@ -4,9 +4,9 @@
 
 Forgot to record your screen? Turn Claude Code's saved Write and Edit history into an MP4 of your code and project taking shape together.
 
-**[GitHub](#github) · [pip](#pip) · [Download ZIP](https://github.com/demorio-ai/dekiagari/releases/download/v0.1.0-beta.1/dekiagari.zip)**
+**[GitHub](#github) · [pip](#pip) · [Download ZIP](https://github.com/demorio-ai/dekiagari/releases/download/v0.2.0-beta.1/dekiagari.zip)**
 
-[Requirements](#requirements) · [Where to extract the ZIP](#zip) · [Beta release](https://github.com/demorio-ai/dekiagari/releases/tag/v0.1.0-beta.1)
+[Requirements](#requirements) · [Where to extract the ZIP](#zip) · [Beta release](https://github.com/demorio-ai/dekiagari/releases/tag/v0.2.0-beta.1)
 
 ![Blender replay showing a ramp and dominoes taking shape before a red ball sets the machine in motion](docs/mihon.gif)
 
@@ -52,14 +52,14 @@ Choose one method. Back up and move any previous installation first to preserve 
 
 ### ZIP
 
-[Download dekiagari.zip](https://github.com/demorio-ai/dekiagari/releases/download/v0.1.0-beta.1/dekiagari.zip), extract it and place the enclosed `dekiagari` folder in `~/.claude/skills` (Windows: `%USERPROFILE%\.claude\skills`). Create the directory if needed. Verify that `SKILL.md` is directly inside `dekiagari`.
+[Download dekiagari.zip](https://github.com/demorio-ai/dekiagari/releases/download/v0.2.0-beta.1/dekiagari.zip), extract it and place the enclosed `dekiagari` folder in `~/.claude/skills` (Windows: `%USERPROFILE%\.claude\skills`). Create the directory if needed. Verify that `SKILL.md` is directly inside `dekiagari`.
 
 ### pip
 
 Run these two commands with Python 3.10+. The first downloads the installer from [PyPI](https://pypi.org/project/dekiagari/). The second copies the skill to your personal Claude Code skills directory. No Git client or GitHub login is required.
 
 ```shell
-python -m pip install dekiagari
+python -m pip install dekiagari==0.2.0b1
 python -m dekiagari install
 ```
 
@@ -67,14 +67,14 @@ When you see `Installed:` and the path to `SKILL.md`, start a new Claude Code se
 
 Use the same interpreter for both commands, e.g. `py` on Windows or `python3` on macOS and Linux. Uninstalling the Python package leaves your installed skill in place.
 
-To select this beta explicitly, use `python -m pip install dekiagari==0.1.0b1` for the first command. The [same wheel is available on GitHub](https://github.com/demorio-ai/dekiagari/releases/download/v0.1.0-beta.1/dekiagari-0.1.0b1-py3-none-any.whl).
+The [same wheel is available on GitHub](https://github.com/demorio-ai/dekiagari/releases/download/v0.2.0-beta.1/dekiagari-0.2.0b1-py3-none-any.whl).
 
 ### GitHub
 
 With Git installed, run in PowerShell or bash.
 
 ```shell
-git clone --branch v0.1.0-beta.1 --depth 1 https://github.com/demorio-ai/dekiagari.git "$HOME/.claude/skills/dekiagari"
+git clone --branch v0.2.0-beta.1 --depth 1 https://github.com/demorio-ai/dekiagari.git "$HOME/.claude/skills/dekiagari"
 ```
 
 Start a new Claude Code session after installation.
@@ -82,6 +82,10 @@ Start a new Claude Code session after installation.
 ## Use
 
 Just ask Claude Code:
+
+> Make a 30-second promo of this project in both landscape and portrait. Show the finished animation in full.
+
+The skill checks prerequisites and previews both layouts from one capture. **Personal information visible in the project itself is not masked.** Watch the entire video before sharing. You need Claude Code Write / Edit logs for the original project location.
 
 > Make a build-up video of the page we just made
 
@@ -103,6 +107,30 @@ node "$env:USERPROFILE\.claude\skills\dekiagari\scripts\tsukuru.mjs" --moto "C:\
 - Change them with `--out <work folder>` and `--mp4 <video path>`. The work folder must be empty or one this tool used before (it contains `.dekiagari-work.json`). The video never overwrites a file this tool did not write (add `--uwagaki` to allow it)
 - Other options: `--kiroku <log folder>`, `--settei <settings file>`, `--blender <path>`, `--python <path>`, `--nosumaho`, `--offline`, `--heiretsu <parallel jobs>`, `--kara <stage>`, `--shitami`, `--ugokasu`
 - Environment variables: `CHROME` (the Chrome executable; on macOS the file inside the `.app`, `Contents/MacOS/Google Chrome`), `BLENDER`, `DK_CHROME_MS` (how long to wait for a page to load, in ms; default 60000), `DK_NO_SANDBOX` (see Troubleshooting)
+
+## Automatically edit portrait and landscape promo videos
+
+Add `--mode pv --zentai 30 --fps 24` to the usual command. The default output is `dekiagari-pv.mp4`. To reuse existing captures, keep the same project, entry, work folder and capture scope and add `--kara kumitate`. Web capture follows the same scope as `miseru`. Leave `mawaru` at zero.
+
+The promo opens on early sustained motion when available, shows the build and plays the complete saved ending. If the requested duration is too short, the tool reports the minimum. Explicit `chapters` take priority over edited `midashi.txt` labels and automatic headings. Review captions and sensitive information visible in the screenshots before sharing. Use `--format portrait` for a 1080×1920 MP4, `--format landscape` for 1920×1080 (default), or `--format both` for both from one capture. The portrait video keeps the overview above a code excerpt and uses a moving detail crop during playback when motion is detected. Review this crop when several elements move at once.
+
+With `--format both --mp4 demo.mp4`, the files are `demo.mp4` and `demo-portrait.mp4`. To add or retry just the portrait output, keep the other settings and use `--kara henshu --format portrait`. For a single output, `--mp4` is the exact filename. To review portrait frames use `node scripts/henshu2.mjs --out "<work folder>" --format portrait --mihon auto` and open `mihon-portrait/ichiran.jpg`.
+
+### Capture from the project history
+
+Run without `--kara` to start from the logs. Use `--mode pv --capture motion` when a moving result is required. The default `--capture auto` accepts static work and shows its final image for two seconds.
+
+Blender uses the scene camera, the inclusive frame range and effective frame rate. Check the camera, keyframes and render errors if a sequence fails, then retry with `--kara kaku`. Motion without animation data may go undetected.
+
+Web capture lasts four seconds by default. Adjust `--matsu` in milliseconds for loading and `--ugoki_byo` in seconds for playback. Retry with `--kara toru`. For a trusted local project with a known playback-only button, `--start-button "#play"` clicks that one visible button once in an offline desktop viewport. Never specify controls with side effects such as purchases or form submissions. Review the result because visual changes can also come from loading indicators or camera motion.
+
+### Optional manual checks
+
+Claude Code can run these steps for you. To try them yourself, append these options to the `tsukuru.mjs` command above.
+
+1. Use `--doctor` to check tools and the log directory without running the project. Matching edits are checked during replay.
+2. Use `--mode pv --format both --zentai 30 --fps 24 --preview` to capture and inspect `mihon/ichiran.jpg` and `mihon-portrait/ichiran.jpg`. Add `--capture motion` if the result must move. For Python or Blender, run a separate `--shitami` review first.
+3. Keep the same settings, remove `--preview` and any `--start-button`, and add `--kara henshu` to export both MP4s without recapturing. Omit `--preview` from the outset for a direct export.
 
 ## Things to know
 
@@ -135,7 +163,9 @@ Keys can also be given on the command line (`--zentai 30`), which wins over the 
 | Key | Default | Meaning | Rebuild from |
 | --- | --- | --- | --- |
 | `lang` | `"ja"` | On-screen words: `"ja"` or `"en"` | `kumitate` |
-| `mode` | `"kiroku"` | Standard replay or `"miseru"` for pacing based on visual changes and a larger final view | `toru` for web, otherwise `kumitate` |
+| `mode` | `"kiroku"` | Standard replay, `"miseru"` for visual highlights or `"pv"` for portrait or landscape previews | `toru` for web, otherwise `kumitate` |
+| `format` | `"landscape"` | PV layout. Use `"portrait"` or `"both"` to include vertical video | `henshu` |
+| `capture` | `"auto"` | Use `"motion"` to require visible movement in PV mode | `toru` for web, `kaku` for Blender |
 | `matsu` | `80` | Web capture wait in milliseconds (0–30000) | `toru` |
 | `scope` | `"linked"` | Follow recorded web links in miseru mode. `"all"` uses a fixed entry and includes all files | `toru` |
 | `chapters` | `{}` | In miseru mode, set titles by zero-based step, e.g. `{"0":"Build the ramp","12":"Add the ball"}` | `kumitate` |

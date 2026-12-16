@@ -17,6 +17,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadSettei, findBlender, findPython, checkFfmpeg, isBpy, naka, jitai } from './settei.mjs';
 import { findChrome } from './cdp.mjs';
+import { outputs } from './portrait.mjs';
 import { makeFuseru } from './fuseru.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -24,6 +25,40 @@ const argv = process.argv.slice(2);
 const get = k => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : undefined; };
 const has = k => argv.includes('--' + k);
 const dame = m => { console.error(m); process.exit(1); };
+const doctor = has('doctor'), preview = has('preview');
+const history = path.resolve(get('kiroku') || path.join(os.homedir(), '.claude', 'projects'));
+function checkTools(kind, blender) {
+  const failures = [];
+  function check(label, probe) {
+    try { probe(); if (doctor) console.log('OK  ' + label); }
+    catch (e) { failures.push(label + ' — ' + e.message); }
+  }
+  check('Node.js ' + process.version, () => {
+    if (Number(process.versions.node.split('.')[0]) < 22) throw Error('Node.js 22 以上を入れてください');
+  });
+  check('Chrome / Edge', findChrome);
+  check('FFmpeg (libx264)', checkFfmpeg);
+  let resolved;
+  if (kind === 'blender') check('Blender', () => { resolved = findBlender(blender); });
+  if (kind === 'python') check('Python + matplotlib', () => findPython(get('python')));
+  if (doctor) {
+    check('Claude Code 記録フォルダ', () => {
+      if (!fs.statSync(history, {throwIfNoEntry:false})?.isDirectory())
+        throw Error('記録フォルダがありません。Claude Code の Write / Edit 履歴が必要です。自分の記録は --kiroku で指定できます');
+    });
+    if (!kind) console.log('--moto と --entry を加えると作品別の道具も確認します');
+    console.log('診断では作品を実行しません。Write / Edit 履歴（.jsonl）の有無と作品の一致は作成時に確認します');
+  }
+  if (failures.length) dame(failures.join('\n'));
+  if (doctor) process.exit(0);
+  return resolved;
+}
+if (preview && (has('plan') || has('shitami'))) dame('--preview は --plan・--shitami と分けて使ってください');
+for (const key of ['moto','entry','out','mp4','kiroku','kara','format','mode','capture','fps','zentai']) {
+  if (argv.indexOf('--'+key)!==argv.lastIndexOf('--'+key)) dame('--' + key + ' は1回だけ指定してください');
+  if (has(key) && (!get(key) || get(key).startsWith('--'))) dame('--' + key + ' の値が必要です');
+}
+if (doctor && !has('moto')) checkTools();
 if (!get('moto')) dame('--moto <作ったフォルダ> が要ります');
 const MOTO = path.resolve(get('moto'));
 if (!fs.existsSync(MOTO) || !fs.statSync(MOTO).isDirectory()) dame('作ったフォルダがありません: ' + MOTO);
@@ -77,7 +112,21 @@ for (const [k, [lo, hi]] of Object.entries(HANI)) {
 }
 if (S.lang && !['ja', 'en'].includes(S.lang)) dame(`設定 lang は ja か en にしてください（いまは ${S.lang}）`);
 if (!['linked','all'].includes(S.scope)) dame('scope は linked か all にしてください');
-if (!['kiroku', 'miseru'].includes(S.mode)) dame('設定 mode は kiroku か miseru にしてください');
+if (!['kiroku', 'miseru', 'pv'].includes(S.mode)) dame('設定 mode は kiroku・miseru・pv から選んでください');
+const pv = S.mode === 'pv';
+if (!['auto','motion'].includes(S.capture)) dame('capture は auto か motion を選んでください');
+if (!pv && S.capture==='motion') dame('--capture motion には --mode pv が必要です');
+const startButton = get('start-button');
+if (has('start-button') && (!pv || !startButton || !/^#[A-Za-z][A-Za-z0-9_-]{0,95}$/.test(startButton)))
+  dame('PVの開始ボタンは --start-button "#play" のようにボタンのIDを1つ指定してください');
+if (startButton) {
+  S.capture='motion';
+  S.offline=true;
+  S.sumaho=false;
+  console.log('開始ボタンはオフラインの完成画面（PC幅）で1回だけ操作します');
+}
+if (pv && !+S.zentai) S.zentai = 30;
+if (pv && +S.mawaru) dame('pv は撮影済みのカメラを使います。--mawaru 0 にしてください');
 if (!S.chapters || Array.isArray(S.chapters) || typeof S.chapters !== 'object' ||
     Object.entries(S.chapters).some(([k,v]) => !/^(0|[1-9]\d*)$/.test(k) || typeof v !== 'string' || !v.trim()))
   dame('chapters は {"0":"見出し"} のように手の番号と文で書いてください');
@@ -101,31 +150,54 @@ if (!fs.existsSync(ePath)) {
   const kouho = fs.readdirSync(MOTO).filter(f => /\.(html?|svg|mmd|dot|py)$/i.test(f));
   dame(`見せるファイルがありません：${ePath}` + (kouho.length ? `\n--entry に次のどれかを書いてください：${kouho.join('・')}` : ''));
 }
+if (!fs.statSync(ePath).isFile() || !naka(jitai(ePath),MOTO_R) || !/\.(html?|svg|mmd|dot|py)$/i.test(entry))
+  dame('--entry は作品内の HTML・SVG・Mermaid・Graphviz・Python ファイルを指定してください');
 const eText = fs.readFileSync(ePath, 'utf8');
 const KIND = /\.py$/i.test(entry) ? (isBpy(eText) ? 'blender' : 'python') : 'web';
+if (doctor) checkTools(KIND, get('blender') || S.blender);
 
 // 書き出す動画：このスキルが前に書いた物（印に残した大きさと時刻が同じ）でなければ、上書きしない
-const MP4 = path.resolve(get('mp4') || path.join(OUT, 'dekiagari.mp4'));
-if (!/\.mp4$/i.test(MP4)) dame('--mp4 は .mp4 の名前にしてください: ' + MP4);
+let targets;
+try { targets = outputs(OUT,pv,S.format,get('mp4')); } catch(err) { dame(err.message); }
 const kakiMp4 = () => (shirushi(OUT)?.mp4 || []);
-if (fs.existsSync(MP4) && !has('uwagaki')) {
-  const st = fs.statSync(MP4), mae = kakiMp4().find(m => m.p === jitai(MP4));
-  if (!mae || mae.size !== st.size || Math.abs(mae.mtime - st.mtimeMs) > 2) dame(`${MP4} はもうあります（このスキルが書いた物ではありません）。上書きしてよければ --uwagaki を付けてください`);
+for (const {file:MP4,name} of targets) {
+  if (fs.existsSync(MP4) && !has('uwagaki')) {
+    const st = fs.statSync(MP4), mae = kakiMp4().find(m => m.p === jitai(MP4));
+    if (!mae || mae.size !== st.size || Math.abs(mae.mtime - st.mtimeMs) > 2) dame(`${MP4} はもうあります（このスキルが書いた物ではありません）。上書きしてよければ --uwagaki を付けてください`);
+    if ((mae.format ?? 'landscape')!==name) dame('別の向きの動画があります。--mp4 で保存先を分けてください：'+MP4);
+  }
+  if (naka(jitaiMada(MP4), MOTO_R)) console.log('！ 動画を作ったフォルダの中に書き出します（次に作る時、記録に無いファイルとして扱われます）');
 }
-if (naka(jitaiMada(MP4), MOTO_R)) console.log('！ 動画を作ったフォルダの中に書き出します（次に作る時、記録に無いファイルとして扱われます）');
-
 const kara = get('kara');
 const DAN0 = ['saigen', 'uchi', 'kaku', 'toru2', 'kumitate2', 'mawasu', 'henshu2'];
 const start = kara ? DAN0.findIndex(d => d.startsWith(kara)) : 0;
 if (kara && start < 0) dame('--kara の段の名前が違います：' + DAN0.map(d => d.replace(/2$/, '')).join('・'));
+if (has('shitami') && start > DAN0.indexOf('kaku')) dame('--shitami は kaku 以前から使ってください。作品は実行していません');
 if (start > DAN0.indexOf('toru2') && /\.html?$/i.test(entry)) {
   const prev = path.join(OUT,'toru2.json');
-  const scope = S.mode === 'miseru' && !+S.mawaru ? S.scope : 'all';
+  const scope = (pv || S.mode === 'miseru') && !+S.mawaru ? S.scope : 'all';
   if (fs.existsSync(prev) && (JSON.parse(fs.readFileSync(prev,'utf8')).scope || 'all') !== scope) {
     dame('撮影対象が変わりました。前回と同じ --mode と --scope で再開するか、変更する場合は --kara toru から撮影してください');
   }
 }
 const yaru = d => DAN0.indexOf(d) >= start;
+// 同じファイル名への再撮影が途中で止まった場合、旧時間割からの再開を防ぐ。
+const pendingFile=path.join(OUT,'.dekiagari-pending');
+if (start>0 && fs.existsSync(pendingFile)) {
+  const pending=fs.readFileSync(pendingFile,'utf8');
+  if (start>DAN0.indexOf(pending))
+    dame('前回の処理が完了していません。--kara '+pending.replace(/2$/,'')+' から再開してください');
+}
+if (startButton && (!/\.html?$/i.test(entry) || !yaru('toru2')))
+  dame('開始ボタンはHTML作品で --kara toru 以前から指定してください');
+if (!yaru('kumitate2')) {
+  if (!fs.existsSync(path.join(OUT,'plan2.json'))) dame('時間割がありません。--kara kumitate から作り直してください');
+  const saved = JSON.parse(fs.readFileSync(path.join(OUT,'plan2.json'),'utf8'));
+  if (pv && S.capture==='motion' && !['animation','button','autoplay'].includes(saved.pv?.capture?.type))
+    dame('動作確認が必要です。--kara toru から実行してください');
+  if (!!saved.pv !== pv || (pv && (saved.fps !== +S.fps || saved.pv.total !== Math.round(S.fps*S.zentai))))
+    dame('PV設定を変える時は --kara kumitate から作り直してください');
+}
 if (has('plan') && !yaru('kumitate2')) dame('--plan は kumitate 以前から使ってください');
 if (start > 0) {
   const p = path.join(OUT, 'saigen.json');
@@ -143,11 +215,11 @@ if (start > 0) {
 }
 
 // 先に確かめる：途中の段まで行ってから止まらないように
-try {
-  if (!has('shitami')) { findChrome(); checkFfmpeg(); }
-  if (KIND === 'blender' && (yaru('kaku') || yaru('mawasu'))) S.blender = findBlender(get('blender') || S.blender);
-  if (KIND === 'python' && yaru('kaku') && !has('shitami')) findPython(get('python'));
-} catch (e) { dame(e.message); }
+if (!has('shitami')) {
+  const needsRuntime = yaru('kaku') || (KIND === 'blender' && !pv && yaru('mawasu'));
+  const blender = checkTools(needsRuntime ? KIND : 'web', get('blender') || S.blender);
+  if (blender) S.blender = blender;
+}
 
 fs.mkdirSync(OUT, { recursive: true });
 const kakuShirushi = (extra = {}) => fs.writeFileSync(path.join(OUT, SHIRUSHI), JSON.stringify({ moto: MOTO_R, mp4: kakiMp4(), ...extra }, null, 1));
@@ -212,23 +284,30 @@ const DAN = [
   ['saigen', '記録を読む', ['--moto', MOTO, '--out', OUT, '--entry', entry, ...(get('kiroku') ? ['--kiroku', get('kiroku')] : [])]],
   ['uchi', '打つ手に分ける', ['--out', OUT, ...opt('gyou', 'maxte', 'tesuu')]],
   ['kaku', '先に描く', ['--out', OUT, ...opt('blender', 'kaki', 'jikan'), ...hei, ...(get('python') ? ['--python', get('python')] : [])]],
-  ['toru2', '画面を撮る', ['--out', OUT, ...(+S.ugoki_byo ? ['--kansei', String(S.ugoki_byo)] : []), ...opt('tomete','matsu'), ...hei, ...OFF]],
+  ['toru2', '画面を撮る', ['--out', OUT, ...(+S.ugoki_byo ? ['--kansei', String(S.ugoki_byo)] : []), ...opt('tomete','matsu'), ...hei, ...OFF, ...(startButton ? ['--start-button',startButton] : [])]],
   ['kumitate2', '時間割', ['--out', OUT, ...opt('nagasa'), ...(get('midashi') ? ['--midashi', get('midashi')] : [])]],
   ['mawasu', 'カメラを回して描く', ['--out', OUT, ...opt('mawaru', 'made', 'blender', 'kaki', 'jikan'), ...hei, ...OFF]],
-  ['henshu2', '書き出し', ['--out', OUT, '--mp4', MP4, ...opt('crf', 'fps'), ...hei]],
+  ...targets.map(({name,file})=>['henshu2',(name==='portrait'?'縦':'横')+(preview?'の見本':'の書き出し'),
+    ['--out',OUT,...(preview?['--mihon','auto']:['--mp4',file]),'--format',name,...opt('crf','fps'),...hei],file,name]),
 ];
 const readPlan = () => JSON.parse(fs.readFileSync(path.join(OUT, 'plan2.json'), 'utf8'));
 const t0 = Date.now(); const jikan = []; let mita = false;
-for (const [dan, label, args] of DAN.slice(Math.max(0, start))) {
-  if ((dan === 'kaku' || dan === 'mawasu') && !mita) { mita = true; shitamiDan(); }
+for (const [dan, label, args, MP4, format] of DAN.slice(Math.max(0, start))) {
+  if ((dan === 'kaku' || (!pv && dan === 'mawasu')) && !mita) { mita = true; shitamiDan(); }
   if (has('shitami') && dan === 'kaku') break;
+  const phase=DAN0.indexOf(dan);
+  if (phase<=DAN0.indexOf('kumitate2')) fs.writeFileSync(pendingFile,dan);
   const t = Date.now();
   const r = spawnSync(process.execPath, [path.join(HERE, dan + '.mjs'), ...args], { stdio: 'inherit' });
-  if (r.status !== 0) { console.error(`\n${label}（${dan}）で止まりました`); process.exit(r.status || 1); }
+  if (r.status !== 0) {
+    console.error(`\n${label}（${dan}）で止まりました`);
+    if (format && pv) console.error('同じ撮影から再開するには --kara henshu --format '+format+' --mp4 "'+MP4+'"');
+    process.exit(r.status || 1);
+  }
   // 全体の秒（zentai）：本編の秒（--nagasa）を変えて時間割を作り直し、全体の長さを設定に合わせる。
   //   全体は本編の秒について増えるだけ（減らない）だが、1手のいちばん短い・長い時間に当たると平らになる。
   //   なので、設定より短い所と長い所ではさんで、そのあいだを割線と半分割りで縮めていく（10回まで）
-  if (dan === 'kumitate2' && +S.zentai > 0) {
+  if (!pv && dan === 'kumitate2' && +S.zentai > 0) {
     const Z = +S.zentai, noNagasa = args.filter((a, j) => a !== '--nagasa' && args[j - 1] !== '--nagasa');
     const kumi = x => {
       const r2 = spawnSync(process.execPath, [path.join(HERE, 'kumitate2.mjs'), ...(x === null ? args : [...noNagasa, '--nagasa', String(x)])], { encoding: 'utf8' });
@@ -267,6 +346,8 @@ for (const [dan, label, args] of DAN.slice(Math.max(0, start))) {
     else if (P.end > Z) console.log(`全体を ${Z}秒にはできません。本編を ${(P.mainEnd - 2.5).toFixed(1)}秒まで縮めても ${P.end.toFixed(1)}秒です（最初と最後の画面・頼みの帯・動いている画面と、1手ごとのいちばん短い時間のぶん）`);
     else console.log(`作業が短いので、全体は ${P.end.toFixed(1)}秒までです（設定 ${Z}秒）`);
   }
+  if (phase<DAN0.indexOf('kumitate2')) fs.writeFileSync(pendingFile,DAN0[phase+1]);
+  if (dan==='kumitate2') await fs.promises.rm(pendingFile,{force:true});
   if (dan === 'kumitate2' && has('plan')) {
     const plan = readPlan();
     const guide = plan.seg.filter(s=>s.type==='add' || s.type==='del').map(s=>{
@@ -279,13 +360,14 @@ for (const [dan, label, args] of DAN.slice(Math.max(0, start))) {
     console.log(`見出し用の一覧：${dest}（動画はまだ書き出していません。続きは --plan を外し --kara kumitate）`);
     process.exit(0);
   }
-  if (dan === 'henshu2' && fs.existsSync(MP4)) {   // 書いた動画を印に残す（次から上書きしてよい物）
+  if (dan === 'henshu2' && !preview && fs.existsSync(MP4)) {   // 書いた動画を印に残す（次から上書きしてよい物）
     const st = fs.statSync(MP4), p = jitai(MP4);
-    kakuShirushi({ mp4: [...kakiMp4().filter(m => m.p !== p), { p, size: st.size, mtime: st.mtimeMs }] });
+    kakuShirushi({ mp4: [...kakiMp4().filter(m => m.p !== p), { p, format, size: st.size, mtime: st.mtimeMs }] });
   }
   jikan.push(`${label} ${((Date.now() - t) / 1000).toFixed(0)}秒`);
 }
 if (has('shitami')) process.exit(0);
 console.log(`\n全部で ${((Date.now() - t0) / 1000).toFixed(0)}秒（${jikan.join('・')}）`);
-console.log(`動画：${MP4}`);
-console.log(`作業フォルダ：${OUT}（上の帯の文は midashi.txt）`);
+if (preview) console.log('見本のみです。作品画面内の個人情報は自動で隠せません。確認後は --preview と --start-button を外し、--kara henshu から書き出せます');
+else for(const {file} of targets) console.log('動画：'+file);
+console.log(pv ? '作業フォルダ：'+OUT : `作業フォルダ：${OUT}（上の帯の文は midashi.txt）`);

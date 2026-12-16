@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dekiagari"
-version = "0.1.0b1"
-description = "Install a Claude Code skill that replays project edits as an MP4"
+version = "0.2.0b1"
+description = "Replay Claude Code edits as landscape and portrait MP4 videos"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]

@@ -16,7 +16,7 @@ const script = name => fileURLToPath(new URL('../scripts/'+name+'.mjs',import.me
 function run(name,...args) { execFileSync(process.execPath,[script(name), ...args], {stdio:'pipe'}); }
 function setup(t) {
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dk-replay-test-'));
-  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  t.after(()=>fs.promises.rm(dir,{recursive:true,force:true}));
   const [moto,logs,out]=['source','logs','out'].map(n=>path.join(dir,n));
   for (const f of [moto,logs,out]) fs.mkdirSync(f);
   const input = [];
@@ -212,7 +212,7 @@ test('dependency-only edits preserve the entry, hide future files and use distin
   const u=replay('lib/main.py');
   assert.equal(u.kind,'blender');
   assert.equal(fileAt(u,u.events[0],u.entry),'import bpy\nfrom options import N');
-  const dir=path.join(out,'kaku'), p=prepareProject(u,dir);
+  const dir=path.join(out,'kaku'), p=await prepareProject(u,dir);
   assert.deepEqual(fs.readdirSync(p.base),['static.csv']);
   assert.equal(p.jobs.size,3);
   assert.equal(p.ids[0],p.ids[1]);
@@ -230,7 +230,7 @@ test('dependency-only edits preserve the entry, hide future files and use distin
     });
   });
   fs.writeFileSync(path.join(moto,'static.csv'),'y');
-  assert.notEqual(p.ids[0],prepareProject(u,dir).ids[0]);
+  assert.notEqual(p.ids[0],(await prepareProject(u,dir)).ids[0]);
   assert.equal(fs.readFileSync(path.join(moto,'lib/options.py'),'utf8'),'N=2');
 });
 

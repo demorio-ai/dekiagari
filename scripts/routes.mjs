@@ -1,7 +1,7 @@
 import path from 'node:path';
 import fs from 'node:fs';
 
-export const scopeOf = (u,st) => (u.kind || 'web') === 'web' && st.mode === 'miseru' &&
+export const scopeOf = (u,st) => (u.kind || 'web') === 'web' && ['miseru','pv'].includes(st.mode) &&
   st.scope !== 'all' && !+st.mawaru ? 'linked' : 'all';
 
 // 記録に現れた参照だけを辿る。別のページを開く対象は記録のあるHTMLに限る。
