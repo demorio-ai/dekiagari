@@ -8,9 +8,13 @@
 
 [必要なツール](#いるもの)　｜　[ZIPの展開先](#zipで入れる)　｜　[ベータ版の配布ページ](https://github.com/demorio-ai/dekiagari/releases/tag/v0.2.0-beta.1)
 
-![Blenderで坂とドミノを組み立て、赤い玉が転がって旗が上がるまでの開発リプレイ](docs/mihon.gif)
+**星渡りの勇者**　1回の撮影から縦横2本のPVを出力できます。
 
-*見本は実際の制作履歴から作った紹介動画の抜粋です。章の見出しを手動で指定し、再生速度と画面の帯を編集しています。*
+![ドット絵の空と足場ができ、ジャンプ中にキツネが勇者に交代する。左は横版、右は縦版の抜粋](docs/mihon.gif)
+
+[縦型PVをダウンロード](https://github.com/demorio-ai/dekiagari/releases/download/v0.2.0-beta.1/dekiagari-pv-portrait.mp4)　｜　[横型PVをダウンロード](https://github.com/demorio-ai/dekiagari/releases/download/v0.2.0-beta.1/dekiagari-pv.mp4)（各30秒・無音）
+
+『星渡りの勇者』は実際の保存履歴26回分をスキル用に変換した作例です。見出し、場面の選択、主人公の交代と縦画面の追従は作品用に調整しました。配布版は Claude Code の Write / Edit 履歴に対応しています。
 
 **公開ベータ版・Windowsで動作確認済み**　自分で内容を確認できる作品と記録に使ってください。ページや過去のPythonコードを実行します。作業フォルダには元のコードと会話が残るので共有しないでください。
 

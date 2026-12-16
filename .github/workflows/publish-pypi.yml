@@ -21,6 +21,6 @@ jobs:
           wheel='dekiagari-0.2.0b1-py3-none-any.whl'
           curl --proto '=https' --proto-redir '=https' --fail --show-error --location --output "$wheel" \
             "https://github.com/demorio-ai/dekiagari/releases/download/v0.2.0-beta.1/$wheel"
-          echo "387945c42714329adb591984bd090084bf8c2d7669093ff7065f3d7998543415  $wheel" | sha256sum --check
+          echo "2e9ff95673ba506be2df76147c67c27256dd935cee03f75cbbd29d9d32b206be  $wheel" | sha256sum --check
       - name: Publish via PyPI Trusted Publishing
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1

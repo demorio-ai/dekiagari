@@ -8,9 +8,13 @@ Forgot to record your screen? Turn Claude Code's saved Write and Edit history in
 
 [Requirements](#requirements) · [Where to extract the ZIP](#zip) · [Beta release](https://github.com/demorio-ai/dekiagari/releases/tag/v0.2.0-beta.1)
 
-![Blender replay showing a ramp and dominoes taking shape before a red ball sets the machine in motion](docs/mihon.gif)
+**Hoshi Hero** · Capture once and export both landscape and portrait videos.
 
-*This excerpt uses real project history, manually written chapter titles and edited timing and titles.*
+![A pixel world takes shape and a fox turns into a hero mid-jump. Landscape and portrait excerpts side by side.](docs/mihon.gif)
+
+[Portrait MP4](https://github.com/demorio-ai/dekiagari/releases/download/v0.2.0-beta.1/dekiagari-pv-portrait.mp4) · [Landscape MP4](https://github.com/demorio-ai/dekiagari/releases/download/v0.2.0-beta.1/dekiagari-pv.mp4) (30 seconds each, silent)
+
+For this demo, we converted 26 real saves into replay data and customized the captions, scene selection, character switch and tracking in the portrait view. The distributed skill reads Claude Code Write and Edit history.
 
 **Public beta · Tested on Windows.** Only use projects and logs you trust. Capturing a replay runs page scripts or historical Python code. Keep the work folder private. It contains unmasked source code and prompts.
 
